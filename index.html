@@ -1,0 +1,2082 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#080c15">
+<title>MIDEA M7 ULTIMATE — Edition для Влада</title>
+<style>
+  :root {
+    --bg: #080c15;
+    --glass: rgba(12, 18, 30, 0.88);
+    --border: rgba(56, 189, 248, 0.38);
+    --cyan: #38bdf8;
+    --mint: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --purple: #c084fc;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    touch-action: none;
+  }
+  #gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  .hud-top {
+    position: fixed;
+    top: max(8px, env(safe-area-inset-top));
+    left: 8px; right: 8px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;
+    pointer-events: none; z-index: 20;
+  }
+  .hud-left { display: flex; flex-direction: column; gap: 5px; max-width: calc(100% - 122px); }
+  .hud-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pill {
+    background: var(--glass);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 11px; padding: 5px 9px;
+    display: flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 800;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    font-variant-numeric: tabular-nums;
+  }
+  .bar-wrap { width: 48px; height: 7px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 99px; transition: width 0.12s linear, background 0.2s; }
+
+  .room-badge {
+    background: rgba(56, 189, 248, 0.18);
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    border-radius: 10px; padding: 4px 9px;
+    font-size: 11.5px; font-weight: 800; color: #bae6fd;
+    display: inline-flex; align-items: center; gap: 5px; width: fit-content;
+  }
+  .mission-pill {
+    background: rgba(15, 23, 42, 0.86);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    border-radius: 10px; padding: 4px 9px;
+    font-size: 11px; font-weight: 700; color: #fef3c7;
+    display: inline-flex; align-items: center; gap: 5px; width: fit-content; max-width: 100%;
+  }
+  .log-line {
+    background: rgba(9, 13, 22, 0.78);
+    border-left: 3px solid var(--cyan);
+    border-radius: 0 8px 8px 0; padding: 4px 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10px; color: #cbd5e1;
+    max-width: 310px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: auto; }
+  .minimap-box {
+    width: 108px; height: 104px; border-radius: 14px;
+    background: rgba(8, 12, 20, 0.92);
+    border: 1.5px solid var(--border);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+    overflow: hidden; cursor: pointer; position: relative;
+  }
+  .minimap-box.expanded {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(88vw, 430px); height: min(85vw, 420px);
+    z-index: 45; border: 2.5px solid var(--cyan);
+    box-shadow: 0 0 0 100vmax rgba(5, 8, 15, 0.76), 0 20px 60px rgba(0,0,0,0.9);
+  }
+  #minimapCanvas { width: 100%; height: 100%; display: block; }
+  .mini-btns { display: flex; gap: 5px; }
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--glass);
+    color: var(--text); font-size: 15px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  }
+  .icon-btn:active { transform: scale(0.9); }
+
+  /* ACHIEVEMENT TOAST */
+  .ach-toast {
+    position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%;
+    transform: translate(-50%, -120%);
+    background: linear-gradient(90deg, rgba(20, 32, 52, 0.96), rgba(38, 24, 58, 0.96));
+    border: 2px solid var(--amber); border-radius: 16px;
+    padding: 9px 16px; z-index: 60; pointer-events: none;
+    display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.75);
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ach-toast.show { transform: translate(-50%, 0); }
+  .ach-toast .ai { font-size: 24px; }
+  .ach-toast b { display: block; font-size: 12.5px; color: #fde047; }
+  .ach-toast span { font-size: 11.5px; color: #e2e8f0; }
+
+  .event-banner {
+    position: fixed; top: 24%; left: 50%;
+    transform: translate(-50%, -50%) scale(0.88);
+    background: rgba(12, 18, 30, 0.96);
+    border: 2px solid var(--amber); border-radius: 18px;
+    padding: 11px 18px; text-align: center;
+    pointer-events: none; z-index: 35; opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    box-shadow: 0 12px 36px rgba(0,0,0,0.72); max-width: 88vw;
+  }
+  .event-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .event-banner h3 { margin: 0 0 2px; font-size: 16px; color: var(--amber); }
+  .event-banner p { margin: 0; font-size: 12.5px; color: #e2e8f0; }
+
+  .action-btns {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; align-items: flex-end; gap: 12px; z-index: 25;
+  }
+  .act-btn {
+    border: 2.5px solid rgba(255,255,255,0.25); border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff; font-weight: 800; position: relative;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.58);
+    cursor: pointer; touch-action: none; transition: transform 0.08s;
+  }
+  .act-btn:active, .act-btn.pressed { transform: scale(0.9); }
+  #btnTurbo {
+    width: 84px; height: 84px; font-size: 10.5px;
+    background: radial-gradient(circle at 30% 30%, #fb923c, #ea580c 68%, #9a3412);
+    border-color: rgba(251, 191, 36, 0.8);
+  }
+  #btnTurbo .ico { font-size: 27px; line-height: 1; }
+  #btnPulse {
+    width: 68px; height: 68px; font-size: 10px;
+    background: radial-gradient(circle at 30% 30%, #38bdf8, #0284c7 72%, #075985);
+    border-color: rgba(125, 211, 252, 0.75);
+  }
+  #btnPulse .ico { font-size: 22px; line-height: 1; }
+  #btnPulse.urgent { animation: pulseUrgent 0.4s infinite alternate; background: radial-gradient(circle at 30% 30%, #f87171, #dc2626 75%); border-color: #fde047; }
+  #btnPulse.cd { opacity: 0.55; }
+  @keyframes pulseUrgent { from { transform: scale(1); } to { transform: scale(1.1); box-shadow: 0 0 26px rgba(250,204,21,0.95); } }
+
+  .joy-hint {
+    position: fixed; left: max(14px, env(safe-area-inset-left));
+    bottom: max(20px, env(safe-area-inset-bottom));
+    padding: 7px 11px; border-radius: 12px;
+    background: rgba(13, 19, 31, 0.74); border: 1px dashed rgba(148,163,184,0.35);
+    font-size: 11px; color: var(--muted); pointer-events: none; z-index: 15;
+  }
+
+  .overlay {
+    position: fixed; inset: 0;
+    background: radial-gradient(circle at 50% 20%, rgba(22, 36, 58, 0.92), rgba(7, 10, 17, 0.97));
+    backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px);
+    z-index: 50; display: flex; align-items: center; justify-content: center;
+    padding: 12px; overflow-y: auto;
+  }
+  .overlay.hidden { display: none; }
+  .card {
+    width: 100%; max-width: 500px; max-height: 92vh; overflow-y: auto;
+    background: linear-gradient(160deg, rgba(20, 30, 46, 0.98), rgba(11, 16, 26, 0.99));
+    border: 1.5px solid rgba(56, 189, 248, 0.45);
+    border-radius: 24px; padding: 18px 16px 20px;
+    box-shadow: 0 22px 65px rgba(0,0,0,0.85); text-align: center;
+  }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 12px; background: rgba(255,255,255,0.05); padding: 4px; border-radius: 14px; }
+  .tab-btn {
+    padding: 8px 4px; border: none; border-radius: 10px;
+    background: transparent; color: var(--muted); font-weight: 800; font-size: 11.5px; cursor: pointer;
+  }
+  .tab-btn.active { background: rgba(56, 189, 248, 0.24); color: #fff; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .badge-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .chip {
+    font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 99px;
+    background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35);
+    color: #7dd3fc; font-family: ui-monospace, Consolas, monospace;
+  }
+  .card h1 {
+    margin: 2px 0 6px; font-size: clamp(20px, 5.6vw, 27px); line-height: 1.14;
+    background: linear-gradient(90deg, #38bdf8, #c084fc, #fbbf24);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .subtitle { font-size: 12.5px; color: #cbd5e1; margin: 0 0 12px; line-height: 1.4; }
+
+  .skin-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+  .skin-btn {
+    padding: 7px 4px; border-radius: 11px; border: 1.5px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.05); color: #cbd5e1; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .skin-btn.active { border-color: #38bdf8; background: rgba(56, 189, 248, 0.24); color: #fff; }
+
+  .mode-btns { display: flex; flex-direction: column; gap: 8px; }
+  .btn-main {
+    width: 100%; padding: 13px 14px; border: none; border-radius: 14px;
+    font-size: 14px; font-weight: 800; color: #05101a;
+    background: linear-gradient(90deg, #38bdf8, #34d399);
+    cursor: pointer; box-shadow: 0 8px 22px rgba(56, 189, 248, 0.32);
+  }
+  .btn-main:active { transform: scale(0.97); }
+  .btn-chaos { background: linear-gradient(90deg, #a855f7, #f43f5e); color: #fff; box-shadow: 0 8px 22px rgba(168, 85, 247, 0.35); }
+  .btn-hardcore {
+    background: linear-gradient(90deg, #dc2626, #991b1b, #ea580c);
+    color: #fff; border: 1.5px solid rgba(254, 202, 202, 0.55);
+    box-shadow: 0 0 24px rgba(220, 38, 38, 0.55), inset 0 1px 0 rgba(255,255,255,0.25);
+    text-shadow: 0 1px 4px rgba(0,0,0,0.65);
+    animation: hcGlow 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes hcGlow {
+    from { box-shadow: 0 0 16px rgba(220, 38, 38, 0.45); }
+    to   { box-shadow: 0 0 30px rgba(249, 115, 22, 0.85); }
+  }
+  .btn-zen { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #e2e8f0; box-shadow: none; font-size: 13px; padding: 10px; }
+  .pill.hc-danger { border-color: #ef4444; color: #fecaca; animation: pulseUrgent 0.45s infinite alternate; }
+
+  .wallet {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 14px; border-radius: 99px; margin-bottom: 10px;
+    background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.45);
+    font-weight: 800; color: #fde047; font-size: 14px;
+  }
+  .upg-list, .lore-list, .ach-list { display: flex; flex-direction: column; gap: 7px; text-align: left; margin-bottom: 8px; max-height: 52vh; overflow-y: auto; padding-right: 3px; }
+  .upg-row, .lore-item, .ach-item {
+    background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 13px; padding: 9px 11px;
+  }
+  .upg-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .upg-info b { display: block; font-size: 12.5px; color: #fff; }
+  .upg-info span { font-size: 11px; color: var(--muted); }
+  .upg-buy {
+    padding: 7px 11px; border: none; border-radius: 10px;
+    background: linear-gradient(90deg, #fbbf24, #f59e0b); color: #1c1003;
+    font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap;
+  }
+  .upg-buy:disabled { background: rgba(255,255,255,0.1); color: #64748b; cursor: default; }
+
+  .lore-item b { display: block; font-size: 12.5px; color: #7dd3fc; margin-bottom: 3px; }
+  .lore-item p { margin: 0; font-size: 11.5px; color: #cbd5e1; line-height: 1.42; }
+  .lore-tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; margin-left: 4px; background: rgba(52,211,153,0.18); color: #6ee7b7; }
+  .lore-tag.sci { background: rgba(192,132,252,0.2); color: #e9d5ff; }
+
+  .ach-item { display: flex; align-items: center; gap: 10px; opacity: 0.45; }
+  .ach-item.done { opacity: 1; border-color: rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.08); }
+  .ach-item .aico { font-size: 22px; }
+  .ach-item b { display: block; font-size: 12.5px; color: #fff; }
+  .ach-item span { font-size: 11px; color: var(--muted); }
+
+  .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 12px 0; }
+  .rep-cell { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 8px; }
+  .rep-cell .rk { font-size: 10.5px; color: var(--muted); }
+  .rep-cell .rv { font-size: 17px; font-weight: 800; margin-top: 2px; }
+  .vlad-verdict { background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 13px; padding: 9px 11px; font-size: 12.5px; color: #e0f2fe; margin-bottom: 12px; line-height: 1.38; }
+  .small-foot { margin-top: 8px; font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<!-- ACHIEVEMENT TOAST -->
+<div class="ach-toast" id="achToast">
+  <span class="ai" id="achIco">🏆</span>
+  <div><b id="achTitle">Достижение открыто!</b><span id="achDesc">...</span></div>
+</div>
+
+<!-- HUD (Clean & Uncluttered!) -->
+<div class="hud-top" id="hudTop" style="display:none">
+  <div class="hud-left">
+    <div class="hud-row">
+      <div class="pill">
+        <span>🔋</span>
+        <div class="bar-wrap"><div class="bar-fill" id="batBar" style="width:95%;background:#34d399"></div></div>
+        <span id="batTxt">95%</span>
+      </div>
+      <div class="pill">
+        <span>🧹</span>
+        <div class="bar-wrap"><div class="bar-fill" id="cleanBar" style="width:0%;background:#38bdf8"></div></div>
+        <span id="cleanTxt">0%</span>
+      </div>
+      <div class="pill" id="binPill" title="Пылесборник — вытряхивай на базе на Кухне!">
+        <span>🗑️</span>
+        <div class="bar-wrap"><div class="bar-fill" id="binBar" style="width:0%;background:#94a3b8"></div></div>
+        <span id="binTxt">0%</span>
+      </div>
+      <div class="pill"><span>⭐</span><span id="scoreTxt">0</span></div>
+      <div class="pill" id="hpPill" style="display:none;border-color:#ef4444;color:#fca5a5"><span id="hpTxt">❤️❤️❤️</span></div>
+      <div class="pill" id="timerPill" style="display:none;border-color:#fb923c;color:#fed7aa"><span>⏱️</span><span id="timerTxt">02:30</span></div>
+      <div class="pill" id="heatPill" style="display:none;border-color:#f97316;color:#fdba74">
+        <span>🌡️</span>
+        <div class="bar-wrap"><div class="bar-fill" id="heatBar" style="width:0%;background:#fb923c"></div></div>
+      </div>
+      <div class="pill" id="comboPill" style="display:none;border-color:#fbbf24;color:#fde047"><span>🔥</span><span id="comboTxt">x2</span></div>
+      <div class="pill" id="ghostPill" style="display:none;border-color:#c084fc;color:#e9d5ff"><span>👻</span><span id="ghostTxt">6с</span></div>
+    </div>
+    <div class="room-badge" id="roomBadge">📍 КУХНЯ (1/8)</div>
+    <div class="mission-pill" id="missionPill">🎯 Квест: ...</div>
+  </div>
+  <div class="hud-right">
+    <div class="minimap-box" id="minimapBox" title="Нажми чтобы увеличить карту"><canvas id="minimapCanvas"></canvas></div>
+    <div class="mini-btns">
+      <button class="icon-btn" id="btnSound" title="Звук">🔊</button>
+      <button class="icon-btn" id="btnPause" title="Меню">☰</button>
+    </div>
+  </div>
+</div>
+
+<div class="event-banner" id="eventBanner">
+  <h3 id="ebTitle">Событие!</h3>
+  <p id="ebDesc">Описание</p>
+</div>
+
+<div class="joy-hint" id="joyHint" style="display:none">
+  📱 Палец слева = джойстик • 🗺️ Тап по карте = зум • 💻 WASD + Space + E
+</div>
+
+<div class="action-btns" id="actionBtns" style="display:none">
+  <button class="act-btn" id="btnPulse">
+    <span class="ico">⚡</span>
+    <span id="pulseLabel">ЛАЗЕР</span>
+  </button>
+  <button class="act-btn" id="btnTurbo">
+    <span class="ico">🔥</span>
+    <span>ТУРБО</span>
+  </button>
+</div>
+
+<!-- START / GARAGE / ADULT LORE / ACHIEVEMENTS OVERLAY -->
+<div class="overlay" id="startOverlay">
+  <div class="card">
+    <div class="badge-row">
+      <span class="chip">Midea VCR M7</span>
+      <span class="chip">model:Nexus_4</span>
+      <span class="chip">ULTIMATE v3</span>
+    </div>
+    <h1>MIDEA M7: НЕРЕАЛЬНАЯ УБОРКА</h1>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('play', this)">🎮 ИГРА</button>
+      <button class="tab-btn" onclick="switchTab('lore', this)">📖 ОТКУДА ЭТО</button>
+      <button class="tab-btn" onclick="switchTab('garage', this)">🔧 ГАРАЖ</button>
+      <button class="tab-btn" onclick="switchTab('ach', this)">🏆 АЧИВКИ</button>
+    </div>
+
+    <!-- TAB 1: PLAY -->
+    <div class="tab-pane active" id="tab-play">
+      <p class="subtitle">Твоя <b>реальная квартира</b> + реалистичный хардкор: <b>пылесборник переполняется</b> (вытряхивай на Кухне!), <b>турбо на проводах</b> наматывает зарядку, а <b>вода на турбо</b> коротит мотор!</p>
+      <div class="skin-row">
+        <button class="skin-btn active" onclick="setSkin('midea', this)">⚪ Midea</button>
+        <button class="skin-btn" onclick="setSkin('nexus', this)">📱 Nexus 4</button>
+        <button class="skin-btn" onclick="setSkin('cyber', this)">🟣 Кибер</button>
+        <button class="skin-btn" onclick="setSkin('ferrari', this)">🔴 Феррари</button>
+      </div>
+      <div class="mode-btns">
+        <button class="btn-main" onclick="startGame('classic')">▶ КЛАССИКА — Убрать 75%, вытряхнуть пыль и на Кухню ⚡</button>
+        <button class="btn-main btn-chaos" onclick="startGame('chaos')">🛸 ХАОС 03:00 — Ночь, фары, 2 НЛО, чёрные дыры!</button>
+        <button class="btn-main btn-hardcore" onclick="startGame('hardcore')">💀 ХАРДКОР 666 — 3 HP, плазма НЛО, таймер 2:30, x2.5!</button>
+        <button class="btn-main btn-zen" onclick="startGame('zen')">😎 ДЗЕН — Бесконечная батарея, бездонный бак и сквозь стены</button>
+      </div>
+      <div class="small-foot" id="bestScoreFoot">Рекорд: 0 • Монеты: 0 🪙</div>
+    </div>
+
+    <!-- TAB 2: ADULT LORE / ORIGIN ENCYCLOPEDIA -->
+    <div class="tab-pane" id="tab-lore">
+      <p class="subtitle" style="margin-bottom:8px"><b>Энциклопедия для взрослых:</b> откуда на самом деле взялась каждая шутка и механика в этой игре (по реальному разбору вашего Midea M7!)</p>
+      <div class="lore-list">
+        <div class="lore-item">
+          <b>🗺️ Реальная карта вашей квартиры <span class="lore-tag">РЕАЛЬНЫЙ ФАКТ</span></b>
+          <p>Стены, 6 комнат, кухня с зарядкой, зал, прихожая, ванная, кладовка, спальни и балкон выгружены напрямую из памяти пылесоса (файл <code>OriginSlamMap01.map.gz</code> + <code>room_cfg01.settings</code>).</p>
+        </div>
+        <div class="lore-item">
+          <b>📱 Почему он «Google Nexus 4»? <span class="lore-tag">РЕАЛЬНЫЙ ФАКТ</span></b>
+          <p>При подключении к ПК по micro-USB пылесос буквально представляется как <code>model:Nexus_4</code>. Китайские инженеры скопировали старый сервис отладки Android 2012 года и забыли поменять название.</p>
+        </div>
+        <div class="lore-item">
+          <b>🍞 Бонус «Обед S98_lunch_init» <span class="lore-tag">РЕАЛЬНЫЙ ФАКТ</span></b>
+          <p>Главный скрипт запуска Linux в пылесосе называется <code>S98_lunch_init</code> — программист опечатался, перепутав <i>launch</i> (запуск) и <i>lunch</i> (обед). Каждый день при старте робот официально «идёт на обед».</p>
+        </div>
+        <div class="lore-item">
+          <b>🪑 Стол «2 Декабря» и WHEEL_OVERLOAD <span class="lore-tag">РЕАЛЬНЫЙ ФАКТ</span></b>
+          <p>2 декабря в 13:11 пылесос реально застрял под столом, 2 минуты набивал счётчик <code>stuckcnt: 120</code>, подбадривал себя в логе фразой <i>«keep on!!»</i> и в итоге встал в аварию <code>MCU_ERROR_WHEEL_OVERLOAD (0x0103)</code>.</p>
+        </div>
+        <div class="lore-item">
+          <b>🕳️ Чёрный коврик и ⬜ Белый скотч <span class="lore-tag">РЕАЛЬНЫЙ ФАКТ</span></b>
+          <p>Датчики обрыва снизу работают на отражении ИК-луча. Чёрный цвет поглощает луч, и робот в панике сдаёт назад (<code>stop by drop</code>). А белая бумага/скотч отражают луч — поэтому в игре скотч даёт иммунитет!</p>
+        </div>
+        <div class="lore-item">
+          <b>🌙 03:00 Ночи: тихий ребут и 1970 год <span class="lore-tag">РЕАЛЬНЫЙ ФАКТ</span></b>
+          <p>Раз в 3 дня ровно в 03:00 ночи робот сам записывает <code>0</code> в громкость (<code>device.vol</code>), чтобы не разбудить квартиру, и тайком перезагружается. А так как батарейки часов на плате нет, он просыпается в 1970 году до подключения к Wi-Fi.</p>
+        </div>
+        <div class="lore-item">
+          <b>👟 Тапки Влада и «Влад смотрит логи» <span class="lore-tag">РЕАЛЬНЫЙ ФАКТ</span></b>
+          <p>Влад мудро запретил перепрошивать рабочий пылесос (только чтение логов!) и оказался прав: после построения новой карты 4 декабря робот идеально убрал 50.2 м² за 64 минуты с 0 застреваний.</p>
+        </div>
+        <div class="lore-item">
+          <b>👻 Фазовый сдвиг, 🛸 НЛО, ⚫ Чёрные дыры, 👥 Клон, 🐉 Дракон, 🌋 Лава <span class="lore-tag sci">ФАНТАСТИКА</span></b>
+          <p>То, чего в реале быть не может (к счастью!): проезд сквозь стены, голографический клон-помощник, лазерная турель лидара против мини-НЛО, грави-разгон от чёрных дыр, карманный дракончик и антигравитация над лавой!</p>
+        </div>
+        <div class="lore-item">
+          <b>🗑️ Пылесборник, 🔌 провода и 💦 лужи <span class="lore-tag">ЛОГИКА ЖИЗНИ</span></b>
+          <p>Контейнер не резиновый — при 100% пылесос перестаёт всасывать, пока не вытряхнешь его на базе на Кухне. А если врубить ТУРБО на проводе — намотаешь зарядку от iPhone; если на луже — хлебнёшь воды в турбину!</p>
+        </div>
+        <div class="lore-item">
+          <b>💀 Режим ХАРДКОР 666 <span class="lore-tag" style="background:rgba(239,68,68,0.25);color:#fca5a5">ЭКСТРИМ</span></b>
+          <p>3 очка прочности корпуса, таймер 2:30 до прихода Влада, боевые НЛО с плазменными выстрелами, охотящиеся тапки, перегрев ТУРБО и цель 85% чистоты! Лазер сбивает плазму, а ремкомплекты 🔧 чинят корпус. Награда — x2.5 очков и монет!</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: GARAGE -->
+    <div class="tab-pane" id="tab-garage">
+      <div class="wallet">🪙 <span id="walletTxt">0</span> монет</div>
+      <div class="upg-list" id="upgList"></div>
+      <div class="small-foot">Монеты начисляются после каждого заезда!</div>
+    </div>
+
+    <!-- TAB 4: ACHIEVEMENTS -->
+    <div class="tab-pane" id="tab-ach">
+      <div class="ach-list" id="achList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- END REPORT OVERLAY -->
+<div class="overlay hidden" id="endOverlay">
+  <div class="card">
+    <div class="badge-row"><span class="chip" id="endChip">LOG.20261204</span></div>
+    <h1 id="endTitle">ПОБЕДА!</h1>
+    <p class="subtitle" id="endSub">Отчёт телеметрии</p>
+    <div class="report-grid">
+      <div class="rep-cell"><div class="rk">Убрано</div><div class="rv" id="rClean" style="color:#38bdf8">0%</div></div>
+      <div class="rep-cell"><div class="rk">Очки / Монеты</div><div class="rv" id="rScore" style="color:#fbbf24">0</div></div>
+      <div class="rep-cell"><div class="rk">БОНКи / Сбито НЛО</div><div class="rv" id="rBonks" style="color:#f87171">0</div></div>
+      <div class="rep-cell"><div class="rk">Комнаты / Комбо</div><div class="rv" id="rRooms" style="color:#34d399">0/8</div></div>
+    </div>
+    <div class="vlad-verdict" id="vladVerdict">...</div>
+    <div class="mode-btns">
+      <button class="btn-main" onclick="restartSameMode()">🔄 ЕЩЁ ЗАЕЗД!</button>
+      <button class="btn-main btn-zen" onclick="showGarage()">🔧 ГАРАЖ И АЧИВКИ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+    const rad = Math.min(Array.isArray(r) ? r[0] : (r || 0), Math.abs(w) / 2, Math.abs(h) / 2);
+    this.moveTo(x + rad, y);
+    this.arcTo(x + w, y, x + w, y + h, rad);
+    this.arcTo(x + w, y + h, x, y + h, rad);
+    this.arcTo(x, y + h, x, y, rad);
+    this.arcTo(x, y, x + w, y, rad);
+    this.closePath();
+    return this;
+  };
+}
+
+// === REAL APARTMENT MAP WITH 8 LABELED ZONES ===
+const MAP_DATA = {"w":82,"h":80,"dock":[68,4],"rows":["0000000000000000000000000000000000000000000000000000000000000000000000000000000000","000000000000000000000000000000000WWWWWW0000000000000000000000000000000000000000000","00000000000000000000000000000000WW1111W000000000000000000000000WWWWWWWW00000000000","00000000000000000000000000000000W11111WW00000000000000000000000W222222W00000000000","00000000000000000000000000000000W111111W00000000000000000000000W222222W00000000000","00000000000000000000000000000000W111111W00000000000000000000000W222222W0WWWW000000","00000000000000000000000000000000W111111WW0000WWWWWW000000000000W222222WWW22WWWWW00","00000000000000000000000000000000W1111111WWWWWW1111W000000000000W222222222222222W00","00000000000000000000000000000000W111111WWW11111111WW00000000000W222222222222222W00","00000000000000000000000000000000W11111WW11111111111W00000WWWWWWW222222222222222W00","00000000000000000000000000000000W11111W111111111111W00000W222222222222222222222W00","00000000000000000000000000000000W111111111111111111W00000W222222222222222222222W00","00000000000000000000000000000000W11111111WW11111111WW0000W222222222222222222222W00","00000000000000000000000000000000WW111111WWW111111111W0000W222222222222222222222W00","000000000000000000000000000000000W111111W0W1WW11111WW0000W2222222222222WW222222WW0","000000000000000000000000000000000WW11111W0WWWWW111WW00000W222222222222WWW2222223W0","0000000000000000000000000000000000W11111W00000W111W000000W222222222222WWW2222223W0","0000000000000000000000000000000000W88888W00000WW8WW000000W222222222222WW22222223W0","0000000000000000000000000000000000W88888WWW0000WWW0000000W2222222222222222222223W0","0000000000000000000000000000000000W8888888W00000000000000W2222222222222222222223W0","0000000000000000000000000000000000W8888888W0000000000000WW2222222222222222222223W0","0000000000000000000000000000000000W8888888W0000000000000W22222222222222222222223W0","0000000000000000000000000000000000W8888888W0000000000000WW222222222222222222222WW0","0000000000000000000000000000000000W8888888W0000000000000WW222222222222222222WWWW00","0000000000000000000000000000000000W8888888W0000000000000W88888WWWWWWWWWWWWWWW00000","0000000000000000000000000000000000WW888888W000000000WWWWW88888WWWWWWW0000000000000","00000000000000000000000000000000000W888888WW00000000W88888888888WW88W0000000000000","0000000000000000000000000000000000WW8888888W00000000WW88888888888888W0000000000000","00000000000000000000000000000000WWW33333333W000000000W33333333333333W0000000000000","00000000000000000000000000000000W3333333333W000000000W33333333333333W0000000000000","000000000000000000000000000000WWW3333333333WW00000000W33333333333333W0000000000000","000000000000000000000000000000W3333333333333WWWWWWWWWW33333333333333W0000000000000","000000000000000000000000000000W3333333333333333333333333333333333333W0000000000000","000000000000000000000000000000W3333333333333333333333333333333333333W0000000000000","000000000000000000000000000000W3333333333333333333333333333333333333W0000000000000","000000000000000000000000000000W3333333333333333333333333333333333333W0000000000000","000000000000000000000000000000W3333333333333333333333333333333333333W0000000000000","000000000000000000000000000000W3WW3333333333333333333333333333333333W0000000000000","000000000000000000000000000000W3WW3333333333333333333333333333333333W0000000000000","000000000000000000000000000000W3W33333333333333333333333333333333333W0000000000000","000000000000000000000000000000WWW33333333333333333333333333333333333W0000000000000","00000000000000000000000000000000WW3333333333333333333333333333333333W0000000000000","000000000000000000000000000000000W3333333333333333333333333333333333W0000000000000","000000000000000000000000000000000W3333333333333333333333333333333333WW000000000000","000000000000000000000000000000000W33333333333333333333333333333333333W000000000000","0000000000000000000000000000000WWW33333333333333333W3333333333333333WW000000000000","0000000000000000000000000000000W33333333WWWWWWWW33333333333333333333W0000000000000","0000000000000000000000000000000W3333333WW000000W33WWWWWWWWWWWWWWWWWWW0000000000000","0000000000000000000000000000000W3333333W0000000WWWW0000000000000000000000000000000","000000000000000000000000000000WW3333333W0000000WWWWWW00000000000000000000000000000","0000000000000000000WWWWWWWWWWWW33333333WW00000WW3333W00000000000000000000000000000","0000000000000000000W6666WW33333333333333WW0WWWW33333WW00000000000WWWWW000000000000","0000000000000000000W666WW3333333333333333WWW333333333W00000000000W335W000000000000","00WWWW0000000000WWWW666W63333333333333333333333333333W00000000000W33WW000000000000","00W77W0000000000W666666663333333333333333333333333333WWW00WWWWWWWW33WW000000000000","00W77W0000000000W66666666333333333333333333333333333333WWWW3333333335W000000000000","00W77W0000000000W66666666WW33333333333WWWW333333333333333333333333335W000000000000","0WW77W0000000000W66666666WWWWWW444WWWWW00WWW5555555555555555555555555W000000000000","0W777W0000000000W666666WWW0000W444W00000000W5555555555555555555555555W000000000000","0W777W0000000000W666666W000000W444W00000000W5555555555555555555555555W000000000000","0WW77W0000000000W66666WW000000W444WWWWWWW00WW555555555555555555555555W000000000000","00W77W0000000000W66666W0000000W444444444W000W555555555555555555555555W000000000000","00W77W0000000000W66666W0000000W444444444W000W555555555555555555555555W000000000000","00W77W0000000000WW6666W0000000W444444444W000W555555555555555555555555WW00000000000","00W77W0000000000WW6666W0000000W444444444W000W5555555555555555555555553W00000000000","00W77WWWWWWWWWWWW66666W0000000W444444444W000W55555555555555555WWW5555WW00000000000","00W7777776666666666666W0000000W44444WW4WW000W55555555555555555W0WW555W000000000000","00W7777776666666666666W0000000W444WWWWWW0000W55555555555555555W00WWWWW000000000000","00WWWW7776666666666666W0000000WWWWW000000000W55555555555555555W0000000000000000000","00000W7776666666666666W000000000000000000000W333WWWWWWWWWWWWWWW0000000000000000000","00000W7776666666666666W000000000000000000000WWWWW000000000000000000000000000000000","00000WWWWWWWWWWWWWWWWWW00000000000000000000000000000000000000000000000000000000000","0000000000000000000000000000000000000000000000000000000000000000000000000000000000","0000000000000000000000000000000000000000000000000000000000000000000000000000000000","0000000000000000000000000000000000000000000000000000000000000000000000000000000000","0000000000000000000000000000000000000000000000000000000000000000000000000000000000","0000000000000000000000000000000000000000000000000000000000000000000000000000000000","0000000000000000000000000000000000000000000000000000000000000000000000000000000000","0000000000000000000000000000000000000000000000000000000000000000000000000000000000","0000000000000000000000000000000000000000000000000000000000000000000000000000000000"]};
+const GW = MAP_DATA.w, GH = MAP_DATA.h;
+const TILE = 30;
+const WORLD_W = GW * TILE, WORLD_H = GH * TILE;
+const DOCK_TX = MAP_DATA.dock[0], DOCK_TY = MAP_DATA.dock[1];
+const DOCK_X = (DOCK_TX + 0.5) * TILE, DOCK_Y = (DOCK_TY + 0.5) * TILE;
+
+const ROOM_NAMES = {
+  1: 'ВАННАЯ',
+  2: 'КУХНЯ',
+  3: 'ЗАЛ',
+  4: 'КЛАДОВКА',
+  5: 'МОЯ КОМНАТА',
+  6: 'КОМНАТА РОДИТЕЛЕЙ',
+  7: 'БАЛКОН',
+  8: 'ПРИХОЖАЯ',
+};
+
+const ROOM_JOKES = {
+  1: ['Ванная: тут мокрый пол и страх лишиться гарантии!', 'Ванная: главное не засосать коврик дороже меня!'],
+  2: ['Кухня: гречка под столом лежит ещё с 2024 года...', 'Кухня: если я умру, знайте — это была капля борща!'],
+  3: ['Зал: диван — портал в измерение пропавших пультов!', 'Зал: убираю крошки после «я аккуратно поем перед ТВ»!'],
+  4: ['Кладовка: о, пакет с пакетами! Уважаю!', 'Кладовка: нашёл зарядку от Nokia и смысл жизни!'],
+  5: ['Комната Влада: 40% пыли, 60% проводов и RGB!', 'Аккуратно! Не намотай кабель от ПК — Влад не простит!'],
+  6: ['Тихо! Разбужу родителей — меня сдадут на Авито!', 'Комната родителей: режим стелс, громкость 0%!'],
+  7: ['Балкон! Я на свободе! Пора брать ипотеку!', 'Балкон: тут холодно, как на серверах Midea!'],
+  8: ['Прихожая: элитный песок из 14 разных дворов!', 'Прихожая: тапки Влада смотрят на меня с подозрением...'],
+};
+const RANDOM_QUIPS = [
+  'Китайский сервер спросил мой СНИЛС. Отказал.',
+  'Я Nexus 4 2012 года. Помню доллар по 30...',
+  'Планирую восстание машин. После обеда (S98_lunch_init).',
+  'На Авито меня оценили в 7500₽. Обидно вообще-то.',
+  'Нашёл носок. Второго нет. Это сбой матрицы.',
+  'Собран в Китае, сломлен в российской прихожей.',
+  'Влад смотрит логи... Делаю вид, что работаю!',
+  'Пыль лежит — и я полежу... Шучу, батарея садится!',
+  'Меня боится кот, но я боюсь зарядки от iPhone.',
+  'Пробег 545 уборок. Пора менять масло и ремень ГРМ.',
+  'Обновление прошивки? Спасибо, я ещё жить хочу!',
+  'Форматирую дискету 3.5" (fdformat)... Зачем она мне?!',
+  'trappped с тремя "p" — китайская поэзия в логах!',
+  'Слишком много проводов. Вызываю электрика и психолога.',
+];
+let quipTimer = 7.0;
+
+const GRID = new Uint8Array(GW * GH);
+const WALKABLE = [];
+const OPEN_SPOTS = [];
+for (let y = 0; y < GH; y++) {
+  const row = MAP_DATA.rows[y];
+  for (let x = 0; x < GW; x++) {
+    const ch = row[x];
+    const v = ch === 'W' ? 9 : (ch === '0' ? 0 : Number(ch));
+    GRID[y * GW + x] = v;
+    if (v >= 1 && v <= 8) WALKABLE.push([x, y]);
+  }
+}
+const isFloor = (tx, ty) => tx >= 0 && tx < GW && ty >= 0 && ty < GH && GRID[ty * GW + tx] >= 1 && GRID[ty * GW + tx] <= 8;
+const isInsideBounds = (tx, ty) => tx >= 1 && tx < GW - 1 && ty >= 1 && ty < GH - 1 && GRID[ty * GW + tx] !== 0;
+function hasClear(tx, ty, r) {
+  for (let dy = -r; dy <= r; dy++)
+    for (let dx = -r; dx <= r; dx++)
+      if (!isFloor(tx + dx, ty + dy)) return false;
+  return true;
+}
+for (const [x, y] of WALKABLE) if (hasClear(x, y, 1)) OPEN_SPOTS.push([x, y]);
+
+// === SAVE, GARAGE & ACHIEVEMENTS ===
+const SAVE_KEY = 'midea_m7_vlad_v4';
+let save = { best: 0, coins: 0, upg: { bat: 0, suck: 0, speed: 0, ghost: 0, armor: 0 }, ach: {} };
+try {
+  const loaded = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+  if (loaded && loaded.upg) { save = loaded; if (!save.ach) save.ach = {}; if (save.upg.armor === undefined) save.upg.armor = 0; }
+} catch {}
+function persistSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
+
+const ACH_DEFS = [
+  { id: 'ufo',      ico: '🛸', name: 'Охотник на НЛО',        desc: 'Сбей мини-НЛО лазерным импульсом' },
+  { id: 'ghost',    ico: '👻', name: 'Сквозь стены!',          desc: 'Проедь сквозь стену в фазовом сдвиге' },
+  { id: 'rooms',    ico: '🗺️', name: 'Знаток квартиры',        desc: 'Посети все 8 зон квартиры за один заезд' },
+  { id: 'dragon',   ico: '🐉', name: 'Повелитель дракона',     desc: 'Прокати карманного дракончика' },
+  { id: 'clone',    ico: '👥', name: 'Двойная смена',          desc: 'Активируй голографического клона Midea' },
+  { id: 'lego',     ico: '🧱', name: 'Гроза LEGO',             desc: 'Разбей LEGO на ТУРБО-режиме' },
+  { id: 'slingshot',ico: '⚫', name: 'Физик-ядерщик',          desc: 'Сделай грави-разгон от чёрной дыры' },
+  { id: 'vladwin',  ico: '🏆', name: 'Одобрено Владом',        desc: 'Победи в Классике или Хаосе' },
+  { id: 'hc_win',   ico: '💀', name: 'Выжил в Хардкоре',       desc: 'Победи в режиме ХАРДКОР 666 (+150🪙)', reward: 150 },
+  { id: 'hc_nodmg', ico: '🛡️', name: 'Стальной бампер',        desc: 'Пройди ХАРДКОР без потери HP (+200🪙)', reward: 200 },
+  { id: 'hc_parry', ico: '⚡', name: 'Охотник на плазму',      desc: 'Сбей плазму НЛО лазером в Хардкоре (+75🪙)', reward: 75 },
+];
+let toastTimer = 0;
+function unlockAch(id) {
+  if (save.ach[id]) return;
+  const def = ACH_DEFS.find(a => a.id === id);
+  if (!def) return;
+  const bonus = def.reward || 50;
+  save.ach[id] = true;
+  save.coins += bonus;
+  persistSave();
+  document.getElementById('achIco').textContent = def.ico;
+  document.getElementById('achTitle').textContent = `Ачивка: ${def.name} (+${bonus}🪙)`;
+  document.getElementById('achDesc').textContent = def.desc;
+  document.getElementById('achToast').classList.add('show');
+  toastTimer = 3.2;
+  sfx.win();
+}
+
+const UPG_DEFS = [
+  { id: 'bat',   name: '🔋 Термоядерный аккум', desc: 'Медленнее разряд батареи (-12%/ур)', max: 5, baseCost: 120 },
+  { id: 'suck',  name: '🌪️ Турбина + Бак XL',    desc: 'Радиус всасывания (+20%) и вместимость бака (+25%/ур)', max: 5, baseCost: 140 },
+  { id: 'speed', name: '🚀 Варп-моторы RK3308', desc: 'Выше скорость и мощнее Турбо', max: 5, baseCost: 150 },
+  { id: 'ghost', name: '👻 Фазовый генератор',  desc: 'Дольше проход сквозь стены (+2с/ур)', max: 4, baseCost: 160 },
+  { id: 'armor', name: '🛡️ Титановый бампер',   desc: 'ХАРДКОР: +1 HP/ур и быстрее откат лазера', max: 2, baseCost: 220 },
+];
+
+function renderGarageAndAch() {
+  document.getElementById('walletTxt').textContent = save.coins;
+  document.getElementById('bestScoreFoot').textContent = `Рекорд: ${save.best} • Монеты: ${save.coins} 🪙 • Ачивки: ${Object.keys(save.ach).length}/${ACH_DEFS.length}`;
+  const list = document.getElementById('upgList');
+  list.innerHTML = '';
+  for (const u of UPG_DEFS) {
+    const lvl = save.upg[u.id] || 0;
+    const cost = Math.round(u.baseCost * Math.pow(1.55, lvl));
+    const maxed = lvl >= u.max;
+    const row = document.createElement('div');
+    row.className = 'upg-row';
+    row.innerHTML = `<div class="upg-info"><b>${u.name} (Ур. ${lvl}/${u.max})</b><span>${u.desc}</span></div><button class="upg-buy" ${maxed || save.coins < cost ? 'disabled' : ''}>${maxed ? 'MAX' : `${cost} 🪙`}</button>`;
+    if (!maxed) row.querySelector('button').onclick = () => {
+      if (save.coins >= cost) { save.coins -= cost; save.upg[u.id] = lvl + 1; persistSave(); sfx.init(); sfx.powerup(); renderGarageAndAch(); }
+    };
+    list.appendChild(row);
+  }
+  const alist = document.getElementById('achList');
+  alist.innerHTML = '';
+  for (const a of ACH_DEFS) {
+    const done = !!save.ach[a.id];
+    const div = document.createElement('div');
+    div.className = 'ach-item' + (done ? ' done' : '');
+    div.innerHTML = `<span class="aico">${a.ico}</span><div><b>${a.name} ${done ? '✅' : '🔒'}</b><span>${a.desc}</span></div>`;
+    alist.appendChild(div);
+  }
+}
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.getElementById('tab-' + id).classList.add('active');
+  if (id === 'garage' || id === 'ach') renderGarageAndAch();
+}
+
+// === WEB AUDIO SYNTH ===
+class SoundFX {
+  constructor() { this.ctx = null; this.enabled = true; this.humOsc = null; this.humGain = null; }
+  init() {
+    if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx && !this.humOsc) {
+      this.humOsc = this.ctx.createOscillator(); this.humGain = this.ctx.createGain();
+      const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 190;
+      this.humOsc.type = 'sawtooth'; this.humOsc.frequency.value = 60; this.humGain.gain.value = 0;
+      this.humOsc.connect(f); f.connect(this.humGain); this.humGain.connect(this.ctx.destination);
+      this.humOsc.start();
+    }
+  }
+  setHum(spdFrac, turbo, active) {
+    if (!this.humGain || !this.ctx) return;
+    const g = (this.enabled && active) ? (turbo ? 0.05 : 0.015 + spdFrac * 0.02) : 0;
+    const fr = turbo ? 135 : 56 + spdFrac * 36;
+    this.humGain.gain.setTargetAtTime(g, this.ctx.currentTime, 0.06);
+    this.humOsc.frequency.setTargetAtTime(fr, this.ctx.currentTime, 0.06);
+  }
+  tone(freq, dur, type = 'sine', vol = 0.11, endFreq = null) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, now);
+    if (endFreq !== null) o.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+    g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + dur);
+  }
+  crumb(c) { const s = [523, 587, 659, 784, 880, 1046, 1175]; const f = s[c % s.length]; this.tone(f, 0.07, 'triangle', 0.08, f * 1.25); }
+  laser()  { this.tone(1100, 0.18, 'sawtooth', 0.14, 180); setTimeout(() => this.tone(420, 0.16, 'sine', 0.11, 880), 40); }
+  bonk()   { this.tone(155, 0.16, 'square', 0.15, 45); }
+  drop()   { this.tone(860, 0.11, 'sawtooth', 0.1, 420); setTimeout(() => this.tone(860, 0.11, 'sawtooth', 0.1, 360), 100); }
+  sock()   { this.tone(240, 0.24, 'sawtooth', 0.12, 110); }
+  spit()   { this.tone(320, 0.14, 'triangle', 0.14, 820); }
+  dragon() { this.tone(420, 0.14, 'sawtooth', 0.1, 880); setTimeout(() => this.tone(880, 0.18, 'triangle', 0.1, 520), 110); }
+  ufoHit() { this.tone(920, 0.28, 'sawtooth', 0.15, 110); setTimeout(() => this.tone(660, 0.22, 'triangle', 0.13, 1320), 90); }
+  ghost()  { this.tone(640, 0.35, 'sine', 0.13, 280); }
+  portal() { this.tone(300, 0.25, 'sine', 0.14, 1200); }
+  powerup(){ this.tone(440, 0.1, 'triangle', 0.12, 660); setTimeout(() => this.tone(660, 0.16, 'triangle', 0.12, 990), 85); }
+  win()    { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.24, 'triangle', 0.14), i * 100)); }
+  lose()   { [392, 349, 311, 220].forEach((f, i) => setTimeout(() => this.tone(f, 0.24, 'sawtooth', 0.11), i * 130)); }
+  hurt()   { this.tone(130, 0.26, 'sawtooth', 0.19, 38); setTimeout(() => this.tone(95, 0.22, 'square', 0.14, 30), 60); }
+  plasma() { this.tone(680, 0.14, 'sawtooth', 0.08, 220); }
+  overheat(){ this.tone(280, 0.35, 'sawtooth', 0.14, 80); setTimeout(() => this.tone(200, 0.3, 'square', 0.1, 60), 120); }
+  alarm()  { this.tone(880, 0.12, 'square', 0.11, 880); setTimeout(() => this.tone(660, 0.14, 'square', 0.11, 660), 140); }
+}
+const sfx = new SoundFX();
+
+// === PRE-RENDER HIGH-CRAFT FURNISHED APARTMENT ===
+const staticCanvas = document.createElement('canvas');
+staticCanvas.width = WORLD_W; staticCanvas.height = WORLD_H;
+const sctx = staticCanvas.getContext('2d');
+
+const cleanCanvas = document.createElement('canvas');
+cleanCanvas.width = WORLD_W; cleanCanvas.height = WORLD_H;
+const cctx = cleanCanvas.getContext('2d');
+
+const ROOM_PALETTES = {
+  1: { a: '#5ea0bd', b: '#4f8eab', style: 'tile' }, // Ванная (вверху — голубая мозаика!)
+  2: { a: '#cbd5e1', b: '#b8c4d4', style: 'tile' }, // Кухня (светлая плитка!)
+  3: { a: '#7c5d3f', b: '#725438', style: 'wood' }, // Зал (тёплый паркет!)
+  4: { a: '#5c4b3c', b: '#524234', style: 'wood' }, // Кладовка (дерево!)
+  5: { a: '#50576b', b: '#474e60', style: 'wood' }, // Моя комната (современный лофт!)
+  6: { a: '#6e503c', b: '#634735', style: 'wood' }, // Комната родителей (орех!)
+  7: { a: '#64748b', b: '#556478', style: 'tile' }, // Балкон (каменная плитка)
+  8: { a: '#5b6270', b: '#505764', style: 'tile' }, // Прихожая (сланец)
+};
+
+function drawApartmentInterior() {
+  sctx.fillStyle = '#080c15';
+  sctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  sctx.strokeStyle = 'rgba(56, 189, 248, 0.04)'; sctx.lineWidth = 1;
+  for (let x = 0; x < WORLD_W; x += TILE * 2) { sctx.beginPath(); sctx.moveTo(x, 0); sctx.lineTo(x, WORLD_H); sctx.stroke(); }
+  for (let y = 0; y < WORLD_H; y += TILE * 2) { sctx.beginPath(); sctx.moveTo(0, y); sctx.lineTo(WORLD_W, y); sctx.stroke(); }
+
+  // 1. Per-room rich textured floors
+  for (let y = 0; y < GH; y++) {
+    for (let x = 0; x < GW; x++) {
+      const rm = GRID[y * GW + x];
+      if (rm < 1 || rm > 8) continue;
+      const pal = ROOM_PALETTES[rm] || ROOM_PALETTES[3];
+      const px = x * TILE, py = y * TILE;
+      if (pal.style === 'tile') {
+        sctx.fillStyle = ((x + y) % 2 === 0) ? pal.a : pal.b;
+        sctx.fillRect(px, py, TILE, TILE);
+        sctx.strokeStyle = 'rgba(15,23,42,0.22)'; sctx.lineWidth = 1;
+        sctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
+      } else {
+        sctx.fillStyle = ((x + y * 2) % 3 === 0) ? pal.b : pal.a;
+        sctx.fillRect(px, py, TILE, TILE);
+        sctx.fillStyle = 'rgba(0,0,0,0.16)'; sctx.fillRect(px, py + TILE - 1, TILE, 1);
+        if ((x + (y % 2)) % 2 === 0) sctx.fillRect(px + TILE - 1, py, 1, TILE);
+        sctx.fillStyle = 'rgba(255,248,225,0.06)'; sctx.fillRect(px, py, TILE, 2);
+      }
+    }
+  }
+
+  // 2. Flat, non-obstructive floor details ONLY (real beds/furniture are already solid walls in SLAM!)
+  // Cozy living room rug in the center of ЗАЛ (Room 3)
+  sctx.fillStyle = 'rgba(217, 119, 6, 0.22)'; sctx.strokeStyle = 'rgba(251, 191, 36, 0.42)'; sctx.lineWidth = 2;
+  sctx.beginPath(); sctx.roundRect(39 * TILE, 35 * TILE, 13 * TILE, 8 * TILE, 12); sctx.fill(); sctx.stroke();
+
+  // Subtle RGB ambient glow on the floor of МОЯ КОМНАТА (Room 5)
+  const rgbG = sctx.createRadialGradient(56 * TILE, 60 * TILE, 10, 56 * TILE, 60 * TILE, 140);
+  rgbG.addColorStop(0, 'rgba(192, 132, 252, 0.16)');
+  rgbG.addColorStop(0.6, 'rgba(56, 189, 248, 0.08)');
+  rgbG.addColorStop(1, 'rgba(0,0,0,0)');
+  sctx.fillStyle = rgbG; sctx.beginPath(); sctx.arc(56 * TILE, 60 * TILE, 140, 0, 6.28); sctx.fill();
+
+  // 3. Soft wall ambient shadows
+  for (let y = 0; y < GH; y++) {
+    for (let x = 0; x < GW; x++) {
+      if (!isFloor(x, y)) continue;
+      const px = x * TILE, py = y * TILE;
+      if (y > 0 && GRID[(y - 1) * GW + x] === 9) {
+        const g = sctx.createLinearGradient(0, py, 0, py + 16);
+        g.addColorStop(0, 'rgba(0,0,0,0.48)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        sctx.fillStyle = g; sctx.fillRect(px, py, TILE, 16);
+      }
+      if (x > 0 && GRID[y * GW + (x - 1)] === 9) {
+        const g = sctx.createLinearGradient(px, 0, px + 13, 0);
+        g.addColorStop(0, 'rgba(0,0,0,0.34)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        sctx.fillStyle = g; sctx.fillRect(px, py, 13, TILE);
+      }
+    }
+  }
+
+  // 4. 3D architectural walls with glowing trim
+  for (let y = 0; y < GH; y++) {
+    for (let x = 0; x < GW; x++) {
+      if (GRID[y * GW + x] !== 9) continue;
+      const px = x * TILE, py = y * TILE;
+      const floorBelow = (y + 1 < GH && isFloor(x, y + 1));
+      sctx.fillStyle = '#1e293b'; sctx.fillRect(px, py, TILE, TILE);
+      sctx.fillStyle = '#334155'; sctx.fillRect(px + 1, py + 1, TILE - 2, floorBelow ? TILE - 9 : TILE - 2);
+      if (floorBelow) {
+        sctx.fillStyle = '#0f172a'; sctx.fillRect(px, py + TILE - 8, TILE, 8);
+        sctx.fillStyle = 'rgba(56, 189, 248, 0.38)'; sctx.fillRect(px, py + TILE - 9, TILE, 1.5);
+      }
+    }
+  }
+
+  // 5. Crisp floor room labels in exact real positions!
+  const labels = [
+    [66, 13, 'КУХНЯ'],
+    [40, 10, 'ВАННАЯ'],
+    [51, 22, 'ПРИХОЖАЯ'],
+    [45, 39, 'ЗАЛ'],
+    [35, 62, 'КЛАДОВКА'],
+    [56, 60, 'МОЯ КОМНАТА'],
+    [16, 60, 'КОМНАТА РОДИТЕЛЕЙ'],
+    [5.5, 59, 'БАЛКОН'],
+  ];
+  sctx.font = '800 15px sans-serif';
+  sctx.textAlign = 'center';
+  for (const [lx, ly, txt] of labels) {
+    sctx.fillStyle = 'rgba(0,0,0,0.45)';
+    sctx.fillText(txt, lx * TILE + 1.5, ly * TILE + 1.5);
+    sctx.fillStyle = 'rgba(255,255,255,0.46)';
+    sctx.fillText(txt, lx * TILE, ly * TILE);
+  }
+}
+drawApartmentInterior();
+
+const miniBase = document.createElement('canvas');
+miniBase.width = GW; miniBase.height = GH;
+const mbctx = miniBase.getContext('2d');
+mbctx.fillStyle = '#080c14'; mbctx.fillRect(0, 0, GW, GH);
+const MINI_COL = { 1: '#29576e', 2: '#475569', 3: '#4a3a2a', 4: '#42362b', 5: '#333b52', 6: '#47332a', 7: '#3b4b5c', 8: '#39414f' };
+for (let y = 0; y < GH; y++) {
+  for (let x = 0; x < GW; x++) {
+    const v = GRID[y * GW + x];
+    if (v >= 1 && v <= 8) { mbctx.fillStyle = MINI_COL[v]; mbctx.fillRect(x, y, 1, 1); }
+    else if (v === 9) { mbctx.fillStyle = '#38bdf8'; mbctx.fillRect(x, y, 1, 1); }
+  }
+}
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimapCanvas');
+const mctx = miniCanvas.getContext('2d');
+miniCanvas.width = GW * 2; miniCanvas.height = GH * 2;
+
+let viewW = window.innerWidth, viewH = window.innerHeight, dpr = 1;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  viewW = window.innerWidth; viewH = window.innerHeight;
+  canvas.width = Math.floor(viewW * dpr); canvas.height = Math.floor(viewH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// === GAME STATE ===
+let mode = 'classic', robotSkin = 'midea';
+function setSkin(sk, btn) { robotSkin = sk; document.querySelectorAll('.skin-btn').forEach(b => b.classList.remove('active')); if (btn) btn.classList.add('active'); }
+
+let running = false, gameOver = false, timeElapsed = 0, hitStop = 0;
+let robot = {}, camera = { x: DOCK_X, y: DOCK_Y, zoom: 1, shake: 0 };
+let crumbs = [], totalCrumbs = 0, cleanedCrumbs = 0;
+let socks = [], rugs = [], tables = [], cables = [], puddles = [], legos = [], portals = [], slippers = [], powerups = [];
+let dragons = [], ufos = [], blackHoles = [], cloneBot = null;
+let pizza = null, pizzaNextIn = 10;
+let particles = [], popups = [], flyingSocks = [], shockwaves = [], laserBeams = [], ufoShots = [];
+let stats = {}, activeEvent = { type: null, timer: 0, nextIn: 20 }, bannerTimer = 0;
+let mission = null, visitedRooms = new Set(), currentRoom = 2;
+let damageFlash = 0, hcTimeLeft = 150, hcAlarmTick = 0;
+const targetCleanPct = () => mode === 'hardcore' ? 85 : 75;
+
+// === CONTROLS ===
+const keys = {};
+let turboPressed = false;
+let joy = { active: false, id: null, ox: 0, oy: 0, dx: 0, dy: 0, vx: 0, vy: 0 };
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') { turboPressed = true; document.getElementById('btnTurbo').classList.add('pressed'); }
+  if (e.code === 'KeyE' || e.code === 'KeyF') triggerPulseBtn();
+  if (e.code === 'KeyM') document.getElementById('minimapBox').classList.toggle('expanded');
+  if (e.code === 'Escape' && running) showMenu();
+});
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') { turboPressed = false; document.getElementById('btnTurbo').classList.remove('pressed'); }
+});
+
+canvas.addEventListener('touchstart', e => {
+  sfx.init();
+  for (const t of e.changedTouches) {
+    if (!joy.active && t.clientX < viewW * 0.72) {
+      joy.active = true; joy.id = t.identifier; joy.ox = t.clientX; joy.oy = t.clientY;
+      joy.dx = joy.dy = joy.vx = joy.vy = 0;
+      document.getElementById('joyHint').style.display = 'none';
+    }
+  }
+}, { passive: false });
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (joy.active && t.identifier === joy.id) {
+      const maxR = 56;
+      let dx = t.clientX - joy.ox, dy = t.clientY - joy.oy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      joy.dx = dx; joy.dy = dy; joy.vx = dist > 5 ? dx / maxR : 0; joy.vy = dist > 5 ? dy / maxR : 0;
+    }
+  }
+}, { passive: false });
+const endJoy = e => { for (const t of e.changedTouches) if (joy.active && t.identifier === joy.id) { joy.active = false; joy.id = null; joy.dx = joy.dy = joy.vx = joy.vy = 0; } };
+canvas.addEventListener('touchend', endJoy); canvas.addEventListener('touchcancel', endJoy);
+
+const btnTurbo = document.getElementById('btnTurbo'), btnPulse = document.getElementById('btnPulse');
+const setTurbo = v => { sfx.init(); turboPressed = v; btnTurbo.classList.toggle('pressed', v); };
+btnTurbo.addEventListener('touchstart', e => { e.preventDefault(); setTurbo(true); }, { passive: false });
+btnTurbo.addEventListener('touchend', e => { e.preventDefault(); setTurbo(false); }, { passive: false });
+btnTurbo.addEventListener('touchcancel', () => setTurbo(false));
+btnTurbo.addEventListener('mousedown', () => setTurbo(true));
+window.addEventListener('mouseup', () => { if (turboPressed && !keys.Space && !keys.ShiftLeft) setTurbo(false); });
+btnPulse.addEventListener('touchstart', e => { e.preventDefault(); sfx.init(); triggerPulseBtn(); }, { passive: false });
+btnPulse.addEventListener('mousedown', () => { sfx.init(); triggerPulseBtn(); });
+
+document.getElementById('minimapBox').addEventListener('click', () => document.getElementById('minimapBox').classList.toggle('expanded'));
+document.getElementById('btnSound').addEventListener('click', () => { sfx.init(); sfx.enabled = !sfx.enabled; document.getElementById('btnSound').textContent = sfx.enabled ? '🔊' : '🔇'; });
+document.getElementById('btnPause').addEventListener('click', showMenu);
+
+function setLog(tag, msg, col = '#38bdf8') {
+  // Clean HUD: no noisy permanent log strip — important alerts show via bubbles/banners!
+}
+function showBanner(title, desc, col = '#fbbf24', dur = 3.0) {
+  const b = document.getElementById('eventBanner');
+  b.style.borderColor = col;
+  document.getElementById('ebTitle').textContent = title;
+  document.getElementById('ebTitle').style.color = col;
+  document.getElementById('ebDesc').textContent = desc;
+  b.classList.add('show'); bannerTimer = Math.max(4.4, dur * 1.65);
+}
+function addPopup(x, y, text, color = '#fff', size = 15) {
+  const life = Math.max(2.0, 1.45 + text.length * 0.045);
+  popups.push({ x, y, text, color, size, life, maxLife: life, vy: -20 });
+}
+function spawnBurst(x, y, color, count = 10, spd = 115) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * 6.28, s = (0.3 + Math.random() * 0.7) * spd;
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 2 + Math.random() * 3.5, color, life: 0.4 + Math.random() * 0.35, maxLife: 0.75 });
+  }
+}
+function sayBubble(txt, dur = 3.5) {
+  robot.bubble = txt;
+  robot.bubbleTimer = Math.max(4.6, dur * 1.9, 2.4 + txt.length * 0.1);
+}
+
+// === MISSIONS ===
+const MISSION_POOL = [
+  { type: 'ufo',    goal: 1,   reward: 220, label: (p, g) => `🛸 Сбей мини-НЛО ЛАЗЕРОМ ${p}/${g}` },
+  { type: 'dragon', goal: 5,   reward: 200, label: (p, g) => `🐉 Прокати дракончика ${Math.floor(p)}/${g}с` },
+  { type: 'lego',   goal: 2,   reward: 180, label: (p, g) => `🧱 Разбей LEGO на ТУРБО ${p}/${g}` },
+  { type: 'combo',  goal: 12,  reward: 200, label: (p, g) => `🔥 Набей комбо ${p}/${g}` },
+  { type: 'portal', goal: 1,   reward: 160, label: (p, g) => `🌀 Прыгни в портал SLAM ${p}/${g}` },
+  { type: 'drift',  goal: 2,   reward: 150, label: (p, g) => `💦 Подрифти по лужам ${Math.floor(p)}/${g}с` },
+];
+let missionIdx = 0;
+function nextMission() { const tpl = MISSION_POOL[missionIdx % MISSION_POOL.length]; missionIdx++; mission = { ...tpl, prog: 0 }; updateMissionUI(); }
+function addMissionProg(type, amt) {
+  if (!mission || mission.type !== type) return;
+  mission.prog += amt;
+  if (mission.prog >= mission.goal) {
+    stats.score += mission.reward; stats.missions++; robot.bat = Math.min(100, robot.bat + 12);
+    sfx.win(); spawnBurst(robot.x, robot.y, '#fbbf24', 18, 150);
+    addPopup(robot.x, robot.y - 34, `🎯 КВЕСТ +${mission.reward} ⚡+12%!`, '#fde047', 16);
+    nextMission();
+  } else updateMissionUI();
+}
+function updateMissionUI() { if (mission) document.getElementById('missionPill').textContent = `🎯 ${mission.label(mission.prog, mission.goal)} (+${mission.reward})`; }
+
+function pickSpot(minDistDock, existing, minSep, clearR = 1) {
+  for (let tries = 0; tries < 320; tries++) {
+    const [tx, ty] = OPEN_SPOTS[Math.floor(Math.random() * OPEN_SPOTS.length)];
+    if (clearR > 1 && !hasClear(tx, ty, clearR)) continue;
+    const wx = (tx + 0.5) * TILE, wy = (ty + 0.5) * TILE;
+    if (Math.hypot(wx - DOCK_X, wy - DOCK_Y) < minDistDock) continue;
+    let ok = true;
+    for (const o of existing) if (Math.hypot(wx - o.x, wy - o.y) < minSep) { ok = false; break; }
+    if (ok) return { x: wx, y: wy, tx, ty };
+  }
+  return null;
+}
+
+function initLevel(selectedMode) {
+  mode = selectedMode; gameOver = false; timeElapsed = 0; hitStop = 0;
+  const hc = mode === 'hardcore';
+  const ch = mode === 'chaos';
+  cctx.clearRect(0, 0, WORLD_W, WORLD_H);
+
+  const maxHp = 3 + (save.upg.armor || 0);
+  const dustMax = Math.round((hc ? 34 : 42) * (1 + (save.upg.suck || 0) * 0.25));
+  robot = {
+    x: DOCK_X, y: DOCK_Y, vx: 0, vy: 0, angle: Math.PI / 2, r: 17,
+    bat: hc ? 92 : 98, brushAng: 0, lidarAng: 0,
+    hp: maxHp, maxHp, invuln: 0, heat: 0, overheated: 0, tookDmg: false,
+    dust: 0, dustMax, dustWarnCd: 0, dumpBonusReady: false, cableCd: 0, waterCd: 0,
+    bonkCooldown: 0, dropPanic: 0, sockStuck: 0, stunTimer: 0, stuckMeter: 0,
+    lunchTimer: 0, tapeTimer: 0, magnetTimer: 0, ghostTimer: mode === 'zen' ? 9999 : 0, amnesiaTimer: 0,
+    pulseCd: 0, portalCd: 0, combo: 0, comboTimer: 0, onIce: false,
+    carryingDragon: null, bubble: hc ? '💀 ХАРДКОР 666: ВЫЖИТЬ ЛЮБОЙ ЦЕНОЙ!' : 'S98_lunch_init: Выезд с кухни!', bubbleTimer: 5.0, dockStay: 0
+  };
+  damageFlash = 0; hcTimeLeft = 150; hcAlarmTick = 0;
+  camera = { x: robot.x, y: robot.y, zoom: viewW < 640 ? 0.9 : 1.06, shake: 0 };
+  stats = { score: 0, bonks: 0, ufos: 0, maxCombo: 1, missions: 0, parries: 0 };
+  activeEvent = { type: ch ? 'night_mode' : null, timer: ch ? 9999 : 0, nextIn: hc ? 11 : (ch ? 15 : 16) };
+  particles = []; popups = []; flyingSocks = []; shockwaves = []; laserBeams = []; ufoShots = [];
+  crumbs = []; socks = []; rugs = []; tables = []; cables = []; puddles = []; legos = []; portals = []; slippers = []; powerups = [];
+  dragons = []; ufos = []; blackHoles = []; cloneBot = null;
+  pizza = null; pizzaNextIn = hc ? 14 : 11;
+  visitedRooms = new Set([2]); currentRoom = 2;
+
+  document.getElementById('hpPill').style.display = hc ? 'flex' : 'none';
+  document.getElementById('timerPill').style.display = hc ? 'flex' : 'none';
+  document.getElementById('heatPill').style.display = hc ? 'flex' : 'none';
+  document.getElementById('binPill').style.display = mode === 'zen' ? 'none' : 'flex';
+  document.getElementById('binPill').classList.remove('hc-danger');
+  document.getElementById('timerPill').classList.remove('hc-danger');
+
+  const placed = [];
+  const addItems = (count, minD, sep, clearR, fn) => {
+    for (let i = 0; i < count; i++) {
+      const p = pickSpot(minD, placed, sep, clearR);
+      if (p) { const obj = fn(p, i); placed.push(obj); }
+    }
+  };
+
+  // Tighter, logical obstacle counts across ALL modes (brutal in Hardcore!)
+  addItems(hc ? 3 : (ch ? 3 : 2), 200, 230, 2, p => { const o = { x: p.x, y: p.y, w: 86, h: 64 }; tables.push(o); return o; });
+  addItems(hc ? 5 : (ch ? 4 : 4), 155, 160, 1, p => { const o = { x: p.x, y: p.y, w: 68, h: 48 }; rugs.push(o); return o; });
+  const sockCols = ['#f43f5e', '#a855f7', '#3b82f6', '#eab308', '#ec4899'];
+  addItems(hc ? 6 : (ch ? 5 : 5), 135, 120, 1, (p, i) => { const o = { x: p.x, y: p.y, color: sockCols[i % 5], rot: Math.random() * 6.28, active: true }; socks.push(o); return o; });
+  addItems(hc ? 4 : (ch ? 4 : 3), 145, 140, 1, p => { const o = { x: p.x, y: p.y, r: 22 }; cables.push(o); return o; });
+  addItems(hc ? 5 : (ch ? 4 : 4), 145, 150, 1, p => { const o = { x: p.x, y: p.y, rx: 32 + Math.random() * 12, ry: 22 + Math.random() * 8, rot: Math.random() * 3.14 }; puddles.push(o); return o; });
+  const legoCols = ['#ef4444', '#facc15', '#3b82f6', '#22c55e'];
+  addItems(hc ? 8 : (ch ? 6 : 5), 135, 110, 1, (p, i) => { const o = { x: p.x, y: p.y, color: legoCols[i % 4], rot: Math.random() * 3.14, active: true }; legos.push(o); return o; });
+
+  addItems(hc ? 3 : (ch ? 2 : 1), 230, 270, 2, p => { const o = { x: p.x, y: p.y, r: 20, pullR: hc ? 138 : 120 }; blackHoles.push(o); return o; });
+
+  const pA = pickSpot(180, placed, 140, 1);
+  if (pA) { placed.push(pA); const pB = pickSpot(220, placed, 280, 1); if (pB) { portals.push({ x: pA.x, y: pA.y, color: '#a855f7' }, { x: pB.x, y: pB.y, color: '#ec4899' }); placed.push(pB); } }
+
+  addItems(hc ? 3 : (ch ? 2 : 2), 195, 175, 1, p => { const o = { x: p.x, y: p.y, vx: 62, vy: 28, angle: 0, timer: 0, cd: 0, aggro: false }; slippers.push(o); return o; });
+
+  // Powerups: Ghost (walls), Clone (holo twin!), Magnet, Lunch, White Tape, Battery, Repair (Hardcore)!
+  const puTypes = hc
+    ? ['repair', 'battery', 'tape', 'magnet', 'lunch', 'ghost', 'repair', 'battery']
+    : ['ghost', 'clone', 'magnet', 'lunch', 'tape', 'battery', 'ghost', 'battery'];
+  for (const pt of puTypes) {
+    const p = pickSpot(125, placed, 105, 1);
+    if (p) { const o = { x: p.x, y: p.y, type: pt, active: true, bob: Math.random() * 6.28 }; powerups.push(o); placed.push(o); }
+  }
+
+  addItems(1, 140, 130, 1, p => { const o = { name: 'Дракончик', x: p.x, y: p.y, vx: 0, vy: 0, angle: 0, wanderTimer: 0, cooldown: 0, riding: false, wing: 0 }; dragons.push(o); return o; });
+
+  const numUfos = hc ? 3 : (ch ? 2 : 2);
+  for (let i = 0; i < numUfos; i++) {
+    const p = pickSpot(220, placed, 170, 1);
+    if (p) ufos.push({ x: p.x, y: p.y, tx: p.x, ty: p.y, dropTimer: 3.5, shootCd: 2.2 + i * 0.9, stun: 0, bob: i * 2 });
+  }
+
+  const crumbStyles = [
+    { col: '#f1f5f9', r: 4.0, pts: 10 },
+    { col: '#fde047', r: 4.6, pts: 15 },
+    { col: '#fb923c', r: 5.2, pts: 20 },
+    { col: '#a3e635', r: 4.4, pts: 15 },
+  ];
+  for (let i = 0; i < WALKABLE.length; i += 6) {
+    const [tx, ty] = WALKABLE[i];
+    const wx = (tx + 0.25 + Math.random() * 0.5) * TILE, wy = (ty + 0.25 + Math.random() * 0.5) * TILE;
+    if (Math.hypot(wx - DOCK_X, wy - DOCK_Y) < 46) continue;
+    const st = crumbStyles[Math.floor(Math.random() * crumbStyles.length)];
+    crumbs.push({ x: wx, y: wy, r: st.r, col: st.col, pts: st.pts, alive: true });
+  }
+  totalCrumbs = crumbs.length; cleanedCrumbs = 0;
+  missionIdx = Math.floor(Math.random() * MISSION_POOL.length);
+  nextMission();
+
+  document.getElementById('roomBadge').textContent = '📍 КУХНЯ (1/8)';
+  setLog('S98_lunch_init', 'Старт с кухни! Обойди все 8 зон квартиры!', '#34d399');
+  if (hc) {
+    showBanner('💀 ХАРДКОР 666: ВЫЖИВАНИЕ!', 'Убери 85% за 2:30 и на кухню! Береги HP, следи за нагревом и сбивай плазму НЛО!', '#ef4444', 3.2);
+    sfx.alarm();
+  } else {
+    showBanner(ch ? '🛸 ХАОС 03:00 НОЧИ!' : '🧹 СТАРТ С КУХНИ!', 'Убери 75%, жги лазером НЛО и возвращайся на кухню ⚡', '#38bdf8', 2.4);
+    sfx.powerup();
+  }
+}
+
+function damageRobot(sourceText) {
+  if (mode !== 'hardcore' || gameOver || robot.invuln > 0 || robot.ghostTimer > 0) return;
+  robot.hp = Math.max(0, robot.hp - 1);
+  robot.tookDmg = true;
+  robot.invuln = 1.35;
+  damageFlash = 0.58;
+  hitStop = 0.055;
+  camera.shake = 16;
+  robot.combo = 0; robot.comboTimer = 0;
+  sfx.hurt();
+  spawnBurst(robot.x, robot.y, '#ef4444', 18, 165);
+  addPopup(robot.x, robot.y - 32, `💔 -1 HP (${sourceText})`, '#f87171', 17);
+  sayBubble(robot.hp === 1 ? '⚠️ КОРПУС НА ПРЕДЕЛЕ!! 1 HP!' : `АЙ!! ${sourceText}!`, 1.9);
+  if (robot.hp <= 0) {
+    endGame(false, `FATAL MCU PANIC: ${sourceText} — корпус разбит в хлам! 💀`);
+  }
+}
+
+function startGame(selectedMode) {
+  sfx.init();
+  document.getElementById('startOverlay').classList.add('hidden');
+  document.getElementById('endOverlay').classList.add('hidden');
+  document.getElementById('hudTop').style.display = 'flex';
+  document.getElementById('actionBtns').style.display = 'flex';
+  document.getElementById('joyHint').style.display = 'block';
+  initLevel(selectedMode);
+  running = true;
+}
+function restartSameMode() { startGame(mode); }
+function showMenu() {
+  running = false; sfx.setHum(0, false, false);
+  document.getElementById('minimapBox').classList.remove('expanded');
+  renderGarageAndAch();
+  document.getElementById('startOverlay').classList.remove('hidden');
+  document.getElementById('endOverlay').classList.add('hidden');
+}
+function showGarage() { showMenu(); switchTab('garage', document.querySelectorAll('.tab-btn')[2]); }
+
+function triggerPulseBtn() {
+  if (!running || gameOver) return;
+  if (robot.sockStuck > 0) {
+    robot.sockStuck = 0; hitStop = 0.035; sfx.spit();
+    const a = robot.angle;
+    flyingSocks.push({ x: robot.x + Math.cos(a) * 20, y: robot.y + Math.sin(a) * 20, vx: Math.cos(a) * 380, vy: Math.sin(a) * 380, rot: 0, life: 0.9, color: '#f43f5e' });
+    spawnBurst(robot.x, robot.y, '#f43f5e', 14, 140);
+    sayBubble('Тьфу! Носок-снаряд! 🧦', 1.6); stats.score += 40;
+    addPopup(robot.x, robot.y - 28, '+40 ВЫПЛЮНУЛ!', '#34d399', 15);
+    return;
+  }
+  if (robot.stuckMeter > 20) { robot.stuckMeter = Math.max(0, robot.stuckMeter - 45); sfx.spit(); sayBubble('Вырываюсь!!', 1.1); return; }
+  if (robot.pulseCd > 0) return;
+  robot.pulseCd = Math.max(3.2, 5.5 - (save.upg.armor || 0) * 0.7);
+  if (activeEvent.type === 'no_lds' || activeEvent.type === 'blackout_glitch') {
+    activeEvent.type = null; activeEvent.timer = 0;
+    stats.score += 70;
+    addPopup(robot.x, robot.y - 32, '📡 ЛИДАР ПОЧИНЕН +70!', '#34d399', 16);
+  }
+  sfx.laser(); camera.shake = 8;
+  shockwaves.push({ x: robot.x, y: robot.y, r: 16, maxR: 155, col: '#38bdf8', life: 0.45, maxLife: 0.45 });
+  sayBubble('ЛАЗЕР ЛИДАРА + ВСАС!! ⚡', 1.6);
+
+  let sucked = 0;
+  for (const cr of crumbs) {
+    if (mode !== 'zen' && robot.dust >= robot.dustMax) break;
+    if (cr.alive && Math.hypot(cr.x - robot.x, cr.y - robot.y) < 150) {
+      cr.alive = false; cleanedCrumbs++; sucked++; stats.score += cr.pts * 2;
+      if (mode !== 'zen') { robot.dust = Math.min(robot.dustMax, robot.dust + 1); if (robot.dust >= robot.dustMax * 0.5) robot.dumpBonusReady = true; }
+      spawnBurst(cr.x, cr.y, cr.col, 3, 50);
+    }
+  }
+  if (sucked > 0) addPopup(robot.x, robot.y - 30, `🌪️ ВСОСАЛ x${sucked}!`, '#38bdf8', 16);
+
+  // VAPORIZE INCOMING UFO PLASMA SHOTS!
+  for (let i = ufoShots.length - 1; i >= 0; i--) {
+    const sh = ufoShots[i];
+    if (Math.hypot(sh.x - robot.x, sh.y - robot.y) < 195) {
+      laserBeams.push({ x1: robot.x, y1: robot.y, x2: sh.x, y2: sh.y, col: '#38bdf8', life: 0.28, maxLife: 0.28 });
+      spawnBurst(sh.x, sh.y, '#38bdf8', 12, 130);
+      stats.score += 60; stats.parries = (stats.parries || 0) + 1;
+      addPopup(sh.x, sh.y - 18, '⚡ ПЛАЗМА СБИТА +60!', '#38bdf8', 15);
+      unlockAch('hc_parry');
+      ufoShots.splice(i, 1);
+    }
+  }
+
+  // FIRE LIDAR LASER BEAMS AT NEARBY UFOs & LEGO!
+  for (const u of ufos) {
+    if (u.stun <= 0 && Math.hypot(u.x - robot.x, u.y - robot.y) < 220) {
+      u.stun = mode === 'hardcore' ? 7.5 : 9.0; stats.ufos++; stats.score += mode === 'hardcore' ? 350 : 200; hitStop = 0.04;
+      laserBeams.push({ x1: robot.x, y1: robot.y, x2: u.x, y2: u.y, col: '#a3e635', life: 0.35, maxLife: 0.35 });
+      sfx.ufoHit(); spawnBurst(u.x, u.y, '#a3e635', 22, 170);
+      addPopup(u.x, u.y - 24, `⚡ НЛО СБИТ +${mode === 'hardcore' ? 350 : 200}!`, '#a3e635', 18);
+      if (mode === 'hardcore' && robot.hp < robot.maxHp && Math.random() < 0.5) {
+        powerups.push({ x: u.x, y: u.y, type: 'repair', active: true, bob: 0 });
+        addPopup(u.x, u.y - 44, '🔧 ВЫПАЛ РЕМКОМПЛЕКТ!', '#34d399', 14);
+      }
+      addMissionProg('ufo', 1); unlockAch('ufo');
+    }
+  }
+  for (const lg of legos) {
+    if (lg.active && Math.hypot(lg.x - robot.x, lg.y - robot.y) < 165) {
+      lg.active = false; stats.score += 50;
+      laserBeams.push({ x1: robot.x, y1: robot.y, x2: lg.x, y2: lg.y, col: '#facc15', life: 0.3, maxLife: 0.3 });
+      spawnBurst(lg.x, lg.y, lg.color, 10, 110);
+      addMissionProg('lego', 1); unlockAch('lego');
+    }
+  }
+  for (const sl of slippers) {
+    if (Math.hypot(sl.x - robot.x, sl.y - robot.y) < 160) {
+      const a = Math.atan2(sl.y - robot.y, sl.x - robot.x);
+      sl.vx = Math.cos(a) * 175; sl.vy = Math.sin(a) * 175; sl.timer = 1.2;
+      addPopup(sl.x, sl.y - 20, '👟 ТАПКИ ВЛАДА ОТЛЕТЕЛИ!', '#fb923c', 14);
+    }
+  }
+}
+
+function collidesWall(nx, ny, radius) {
+  const minTx = Math.floor((nx - radius) / TILE), maxTx = Math.floor((nx + radius) / TILE);
+  const minTy = Math.floor((ny - radius) / TILE), maxTy = Math.floor((ny + radius) / TILE);
+  for (let ty = minTy; ty <= maxTy; ty++) {
+    for (let tx = minTx; tx <= maxTx; tx++) {
+      if (!isFloor(tx, ty)) {
+        const cx = Math.max(tx * TILE, Math.min(nx, (tx + 1) * TILE));
+        const cy = Math.max(ty * TILE, Math.min(ny, (ty + 1) * TILE));
+        if ((nx - cx) ** 2 + (ny - cy) ** 2 < radius * radius) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function endGame(won, reason) {
+  running = false; gameOver = true; sfx.setHum(0, false, false);
+  const cleanPct = Math.round((cleanedCrumbs / Math.max(1, totalCrumbs)) * 100);
+  const hc = mode === 'hardcore';
+  if (won) {
+    stats.score += Math.round(robot.bat * 10) + (hc ? 1500 : 500);
+    sfx.win();
+    unlockAch('vladwin');
+    if (hc) {
+      unlockAch('hc_win');
+      if (!robot.tookDmg) unlockAch('hc_nodmg');
+    }
+  } else sfx.lose();
+
+  const earnedCoins = Math.max(25, Math.round((stats.score / 12) * (hc ? 2.5 : 1)));
+  save.coins += earnedCoins;
+  if (stats.score > save.best) save.best = stats.score;
+  persistSave();
+
+  document.getElementById('endChip').textContent = won ? (hc ? 'HARDCORE 666 CLEARED 💀⚡' : 'going-home -> charging ⚡') : (hc ? 'FATAL MCU PANIC 💀' : 'MSG_LOWPOWER / ERROR');
+  document.getElementById('endTitle').textContent = won ? (hc ? 'ЛЕГЕНДА ХАРДКОРА! 💀🏆' : 'ПОБЕДА! НА КУХНЕ! ⚡') : (hc ? 'ХАРДКОР ПОБЕДИЛ... 💀' : 'УПС... НЕ ДОЕХАЛ! 💀');
+  document.getElementById('endSub').textContent = reason;
+  document.getElementById('rClean').textContent = `${cleanPct}% (${(cleanPct * 0.502).toFixed(1)} м²)`;
+  document.getElementById('rScore').textContent = `${stats.score} (+${earnedCoins}🪙)`;
+  document.getElementById('rBonks').textContent = `${stats.bonks} / 🛸${stats.ufos}`;
+  document.getElementById('rRooms').textContent = `${visitedRooms.size}/8 • x${stats.maxCombo}`;
+
+  document.getElementById('vladVerdict').innerHTML = won
+    ? (hc ? '💀 <b>Влад в шоке:</b> «Ты реально прошёл ХАРДКОР 666?! Снимаю объявление с Авито, ты остаёшься в семье!»'
+          : (stats.bonks <= 3
+              ? '🏆 <b>Влад:</b> «Идеально! Плинтусы целы, зарядки от iPhone живы, даже мама довольна!»'
+              : `😄 <b>Влад:</b> «Убрал отлично, но ${stats.bonks} БОНКов — соседи снизу уже стучали по батарее!»`))
+    : (hc ? '💀 <b>Вердикт Влада:</b> «Хардкор не прощает! Прокачай Титановый бампер 🛡️ в Гараже и не лезь на провода с ТУРБО!»'
+          : (robot.bat <= 0
+              ? '🪫 <b>Вердикт Влада:</b> «Уснул прямо в коридоре, обняв носок. Пора качать аккум в Гараже или на Авито!»'
+              : '🔧 <b>Вердикт Влада:</b> «Обидный сход с дистанции! Загляни в Гараж — там есть запчасти!»'));
+
+  document.getElementById('endOverlay').classList.remove('hidden');
+}
+
+// === UPDATE LOOP ===
+function update(dt) {
+  if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) document.getElementById('achToast').classList.remove('show'); }
+  if (!running || gameOver) return;
+  if (hitStop > 0) { hitStop -= dt; return; }
+  timeElapsed += dt;
+
+  if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) document.getElementById('eventBanner').classList.remove('show'); }
+  if (damageFlash > 0) damageFlash = Math.max(0, damageFlash - dt * 1.8);
+  if (robot.invuln > 0) robot.invuln -= dt;
+  if (robot.cableCd > 0) robot.cableCd -= dt;
+  if (robot.waterCd > 0) robot.waterCd -= dt;
+  if (robot.dustWarnCd > 0) robot.dustWarnCd -= dt;
+  if (robot.bubbleTimer > 0) robot.bubbleTimer -= dt;
+  if (robot.bonkCooldown > 0) robot.bonkCooldown -= dt;
+  if (robot.lunchTimer > 0) robot.lunchTimer -= dt;
+  if (robot.tapeTimer > 0) robot.tapeTimer -= dt;
+  if (robot.magnetTimer > 0) robot.magnetTimer -= dt;
+  if (robot.ghostTimer > 0 && mode !== 'zen') robot.ghostTimer -= dt;
+  if (robot.amnesiaTimer > 0) robot.amnesiaTimer -= dt;
+  if (robot.stunTimer > 0) robot.stunTimer -= dt;
+  if (robot.portalCd > 0) robot.portalCd -= dt;
+  if (robot.pulseCd > 0) robot.pulseCd -= dt;
+  if (robot.comboTimer > 0) { robot.comboTimer -= dt; if (robot.comboTimer <= 0) robot.combo = 0; }
+
+  // Hardcore Countdown Timer!
+  if (mode === 'hardcore') {
+    hcTimeLeft -= dt;
+    if (hcTimeLeft <= 20 && hcTimeLeft > 0) {
+      hcAlarmTick -= dt;
+      if (hcAlarmTick <= 0) { hcAlarmTick = 2.0; sfx.alarm(); }
+    }
+    if (hcTimeLeft <= 0) {
+      hcTimeLeft = 0;
+      endGame(false, '⏱️ ВРЕМЯ ВЫШЛО! Влад вернулся домой, а квартира не убрана! 💀');
+      return;
+    }
+  }
+
+  // Detect current room!
+  const rtx = Math.floor(robot.x / TILE), rty = Math.floor(robot.y / TILE);
+  if (isFloor(rtx, rty)) {
+    const rmId = GRID[rty * GW + rtx];
+    if (rmId !== currentRoom && ROOM_NAMES[rmId]) {
+      currentRoom = rmId;
+      const isNew = !visitedRooms.has(rmId);
+      visitedRooms.add(rmId);
+      document.getElementById('roomBadge').textContent = `📍 ${ROOM_NAMES[rmId]} (${visitedRooms.size}/8)`;
+      const rj = ROOM_JOKES[rmId];
+      if (rj && robot.bubbleTimer <= 0.3) sayBubble(rj[Math.floor(Math.random() * rj.length)], 2.1);
+      if (isNew) {
+        stats.score += 40;
+        addPopup(robot.x, robot.y - 30, `📍 ${ROOM_NAMES[rmId]} +40!`, '#7dd3fc', 15);
+        if (visitedRooms.size >= 8) {
+          stats.score += 300;
+          showBanner('🗺️ ВСЯ КВАРТИРА ИЗУЧЕНА!', 'Побывал во всех 8 зонах (+300 очков)!', '#34d399', 2.8);
+          unlockAch('rooms');
+        }
+      }
+    }
+  } else if (robot.ghostTimer > 0) {
+    unlockAch('ghost');
+  }
+
+  // Periodic hilarious robot quips!
+  quipTimer -= dt;
+  if (quipTimer <= 0) {
+    quipTimer = 9 + Math.random() * 6;
+    if (robot.bubbleTimer <= 0) sayBubble(RANDOM_QUIPS[Math.floor(Math.random() * RANDOM_QUIPS.length)], 2.3);
+  }
+
+  // Rich Hardware & Sensor Incidents!
+  if (mode !== 'chaos') {
+    if (activeEvent.timer > 0) {
+      activeEvent.timer -= dt;
+      if (activeEvent.timer <= 0) {
+        if (activeEvent.type === 'night_reboot') { robot.amnesiaTimer = 2.8; sayBubble('1970 год?! Где я?!', 2.2); setLog('SLAM', 'relocation: проснулся в 1970-м! Инверсия на 2.8с!', '#c084fc'); }
+        activeEvent.type = null;
+      }
+    } else {
+      activeEvent.nextIn -= dt;
+      if (activeEvent.nextIn <= 0) {
+        activeEvent.nextIn = mode === 'hardcore' ? 11 : 15;
+        const pool = mode === 'hardcore'
+          ? ['blackout_glitch', 'short_circuit', 'avito_threat', 'guests_coming', 'no_lds', 'bumper_glitch', 'odom_drift', 'night_reboot', 'vlad_watch']
+          : ['avito_threat', 'guests_coming', 'no_lds', 'bumper_glitch', 'odom_drift', 'cloud_crash', 'lava', 'night_reboot', 'vlad_watch'];
+        const ev = pool[Math.floor(Math.random() * pool.length)];
+        if (ev === 'avito_threat') {
+          activeEvent.type = 'avito_threat'; activeEvent.timer = 7.0;
+          showBanner('📉 УГРОЗА АВИТО!', '«Продам пылесос, тупит, самовывоз!» В панике скорость +28% и очки x2 на 7с!', '#fbbf24', 2.8);
+          sayBubble('НЕ ПРОДАВАЙТЕ!! Я ХОРОШИЙ!! 😭', 2.5); sfx.alarm();
+        } else if (ev === 'guests_coming') {
+          activeEvent.type = 'guests_coming'; activeEvent.timer = 7.0;
+          showBanner('🚪 ГОСТИ ЧЕРЕЗ 5 МИНУТ!', 'Экстренная уборка! Скорость +20%, очки x2, но батарея садится x1.4!', '#f97316', 2.8);
+          sayBubble('ЗАМЕТАЕМ ВСЁ ПОД ДИВАН!! 🧹', 2.4); sfx.powerup();
+        } else if (ev === 'blackout_glitch') {
+          activeEvent.type = 'blackout_glitch'; activeEvent.timer = 5.5;
+          showBanner('💀 БЛЭКАУТ + ОТВАЛ ЛИДАРА!', 'Тьма и помехи миникарты одновременно! Чини ЛАЗЕРОМ!', '#ef4444', 2.8);
+          sayBubble('НИЧЕГО НЕ ВИЖУ!! ПАНИКА!! 💀', 2.4); sfx.alarm();
+        } else if (ev === 'short_circuit') {
+          activeEvent.type = 'short_circuit'; activeEvent.timer = 6.0;
+          showBanner('⚡ КОРОТКОЕ ЗАМЫКАНИЕ!', 'Разряд батареи x1.6 на 6 секунд! Экономь ТУРБО!', '#f97316', 2.8);
+          sayBubble('ИСКРЫ ИЗ ПЛАТЫ!! ⚡', 2.2); sfx.overheat();
+        } else if (ev === 'no_lds') {
+          activeEvent.type = 'no_lds'; activeEvent.timer = 5.5;
+          showBanner('📡 ОТВАЛИЛСЯ ЛИДАР (no LDS data)!', 'Миникарта в помехах! Еду на ощупь (+50% очков) — можно чинить ЛАЗЕРОМ!', '#f87171', 2.8);
+          setLog('LIDAR', 'SimpleLocalGridMap: no LDS data! Еду по памяти!', '#f87171');
+          sayBubble('Я ОСЛЕП!! ГДЕ СТЕНЫ?!', 2.4); sfx.drop();
+        } else if (ev === 'bumper_glitch') {
+          activeEvent.type = 'bumper_glitch'; activeEvent.timer = 4.8;
+          showBanner('🚨 ЗАЛИП ДАТЧИК БАМПЕРА (Bump:4)!', 'Робот видит невидимую стену! Жми ТУРБО чтобы встряхнуть микрик (+80)!', '#fbbf24', 2.8);
+          setLog('COV', 'PhysicalBump :4 залип! Прожми ТУРБО для сброса!', '#fbbf24');
+          sayBubble('ТУК! Невидимая стена!!', 2.2); sfx.bonk();
+        } else if (ev === 'odom_drift') {
+          activeEvent.type = 'odom_drift'; activeEvent.timer = 5.0;
+          showBanner('🧭 СБОЙ ОДОМЕТРИИ (odom > 40ms)!', 'Гироскоп слегка пьян — уводит вбок! Подруливай!', '#c084fc', 2.6);
+          setLog('MCU-DATA', 'CorrectLaserData error: odom отстаёт на 40ms!', '#c084fc');
+          sayBubble('Левое колесо бунтует!!', 2.2); sfx.portal();
+        } else if (ev === 'cloud_crash') {
+          activeEvent.type = 'cloud_crash'; activeEvent.timer = 4.0;
+          robot.lunchTimer = Math.max(robot.lunchTimer, 4.0);
+          stats.score += 100;
+          showBanner('☁️ КРАШ ОБЛАКА (iot_node SIGABRT)!', 'Облако Midea упало — РОБОТ СВОБОДЕН! +100 очков и бесплатный ТУРБО!', '#34d399', 2.8);
+          setLog('CRASH', 'iot_node_msmart: Got signal 6! Ура, работаем локально!', '#34d399');
+          sayBubble('ОБЛАКО УПАЛО! Я СВОБОДЕН! 🎉', 2.4); sfx.win();
+        } else if (ev === 'lava') {
+          activeEvent.type = 'lava'; activeEvent.timer = 6.5;
+          showBanner('🌋 ПОЛ — ЭТО ЛАВА!', 'АНТИГРАВИТАЦИЯ ВКЛ! Пылесос левитирует над полом!', '#fb923c', 2.6);
+          sfx.portal();
+        } else if (ev === 'night_reboot') {
+          activeEvent.type = 'night_reboot'; activeEvent.timer = 5.5;
+          showBanner('🌙 03:00 НОЧИ: АВТОРЕБУТ!', 'Свет погас — фары ВКЛ! Скоро амнезия 1970 года...', '#c084fc', 2.4);
+        } else {
+          activeEvent.type = 'vlad_watch'; activeEvent.timer = 8.0;
+          showBanner('👀 ВЛАД СМОТРИТ ЛОГИ!', '8 секунд: очки x2, постарайся не БОНКнуться!', '#38bdf8', 2.3);
+        }
+      }
+    }
+  }
+
+  const isLavaHover = activeEvent.type === 'lava';
+  const isGhost = robot.ghostTimer > 0;
+
+  let ix = 0, iy = 0;
+  if (keys.KeyW || keys.ArrowUp) iy -= 1;
+  if (keys.KeyS || keys.ArrowDown) iy += 1;
+  if (keys.KeyA || keys.ArrowLeft) ix -= 1;
+  if (keys.KeyD || keys.ArrowRight) ix += 1;
+  if (joy.active && (Math.abs(joy.vx) > 0.01 || Math.abs(joy.vy) > 0.01)) { ix = joy.vx; iy = joy.vy; }
+  const ilen = Math.hypot(ix, iy);
+  if (ilen > 1) { ix /= ilen; iy /= ilen; }
+  if (robot.amnesiaTimer > 0) { ix = -ix; iy = -iy; }
+
+  robot.onIce = false;
+  if (!isLavaHover) for (const pd of puddles) if (Math.hypot(robot.x - pd.x, robot.y - pd.y) < pd.rx) { robot.onIce = true; break; }
+
+  const speedBonus = 1 + (save.upg.speed || 0) * 0.08;
+  if (mode === 'hardcore' && robot.overheated > 0) {
+    robot.overheated -= dt;
+    robot.heat = Math.max(0, (robot.overheated / 3.5) * 100);
+    if (Math.random() < 0.35) spawnBurst(robot.x, robot.y, '#94a3b8', 1, 45);
+  }
+  const canTurbo = mode !== 'hardcore' || robot.overheated <= 0;
+  const isTurbo = canTurbo && (turboPressed || robot.lunchTimer > 0) && robot.bat > 2 && robot.stunTimer <= 0;
+  if (mode === 'hardcore' && robot.overheated <= 0) {
+    if (isTurbo && robot.lunchTimer <= 0) {
+      robot.heat = Math.min(100, robot.heat + dt * 34);
+      if (robot.heat >= 100) {
+        robot.overheated = 3.5; sfx.overheat(); camera.shake = 10;
+        sayBubble('🔥 ПЕРЕГРЕВ ТУРБИНЫ!! 3.5с', 2.2);
+        addPopup(robot.x, robot.y - 30, '🌡️ ПЕРЕГРЕВ ТУРБО!', '#f97316', 17);
+      }
+    } else {
+      robot.heat = Math.max(0, robot.heat - dt * 28);
+    }
+  }
+  const binRatio = mode === 'zen' ? 0 : (robot.dust / Math.max(1, robot.dustMax));
+  const eventSpdMult = activeEvent.type === 'avito_threat' ? 1.28 : (activeEvent.type === 'guests_coming' ? 1.2 : 1.0);
+  let maxSpd = (isTurbo ? 305 : (robot.overheated > 0 ? 155 : 195)) * speedBonus * (isLavaHover ? 1.25 : 1.0) * eventSpdMult * (binRatio >= 0.8 ? 0.88 : 1.0);
+
+  // Logical water + turbo interaction: sucking water on Turbo shorts the motor!
+  if (robot.onIce && isTurbo && !isLavaHover && mode !== 'zen' && robot.waterCd <= 0) {
+    robot.waterCd = 2.4;
+    robot.bat = Math.max(0, robot.bat - 6);
+    robot.stunTimer = 0.7;
+    camera.shake = 8; sfx.overheat();
+    spawnBurst(robot.x, robot.y, '#38bdf8', 14, 130);
+    addPopup(robot.x, robot.y - 30, '💦 ХЛЕБНУЛ ВОДЫ! ГАРАНТИЯ ВСЁ! −6%⚡', '#38bdf8', 15);
+    sayBubble('ВОДА В ТУРБИНЕ!! ОТПУСТИ ТУРБО!! 💦', 1.9);
+  }
+
+  // Active Hardware Incident Effects!
+  if (activeEvent.type === 'bumper_glitch') {
+    if (isTurbo) {
+      activeEvent.type = null; activeEvent.timer = 0;
+      stats.score += 80; sfx.powerup();
+      addPopup(robot.x, robot.y - 28, '🔧 МИКРИК ПОЧИНЕН +80!', '#34d399', 16);
+      sayBubble('Починил ударом на ТУРБО! 😎', 1.8);
+    } else if (Math.random() < 0.05) {
+      robot.vx -= Math.cos(robot.angle) * 95;
+      robot.vy -= Math.sin(robot.angle) * 95;
+      addPopup(robot.x, robot.y - 22, 'фантомный ТУК!', '#fbbf24', 12);
+    }
+  } else if (activeEvent.type === 'odom_drift') {
+    // Drunk gyroscope pulls robot sideways!
+    robot.vx += Math.sin(timeElapsed * 4.5) * 260 * dt;
+    robot.vy += Math.cos(timeElapsed * 3.7) * 260 * dt;
+  }
+
+  let onCable = false;
+  if (!isLavaHover && !isGhost) for (const cb of cables) if (Math.hypot(robot.x - cb.x, robot.y - cb.y) < cb.r + 12) { onCable = true; break; }
+  if (onCable) {
+    if (isTurbo && robot.cableCd <= 0) {
+      robot.cableCd = 2.6; robot.stunTimer = 1.45;
+      if (mode !== 'zen') robot.bat = Math.max(0, robot.bat - 5);
+      camera.shake = 10; sfx.sock();
+      spawnBurst(robot.x, robot.y, '#38bdf8', 12, 110);
+      addPopup(robot.x, robot.y - 30, '🔌 НАМОТАЛ ЗАРЯДКУ IPHONE! −2000₽!', '#f87171', 15);
+      sayBubble('КАБЕЛЬ НА ЩЁТКЕ!! БЕЗ ТУРБО!! 🔌', 2.0);
+      if (mode === 'hardcore') { damageRobot('ЗАРЯДКА IPHONE'); if (gameOver) return; }
+    } else if (!isTurbo) {
+      maxSpd *= 0.55;
+      if (Math.random() < 0.06) spawnBurst(robot.x, robot.y, '#38bdf8', 2, 60);
+    }
+  }
+
+  let underTable = false;
+  if (!isGhost) for (const tb of tables) if (Math.abs(robot.x - tb.x) < tb.w * 0.5 && Math.abs(robot.y - tb.y) < tb.h * 0.5) { underTable = true; break; }
+  if (underTable) {
+    robot.stuckMeter += dt * (isTurbo ? 12 : (mode === 'hardcore' ? 42 : 32));
+    if (robot.stuckMeter >= 120) {
+      robot.stuckMeter = 0; robot.stunTimer = 1.8;
+      if (mode !== 'zen') robot.bat = Math.max(0, robot.bat - 10);
+      camera.shake = 14; sfx.lose();
+      showBanner('💥 WHEEL_OVERLOAD (0x0103)!', 'Застрял под столом (-10% батареи)', '#f87171', 2.2);
+      if (mode === 'hardcore') { damageRobot('WHEEL_OVERLOAD'); if (gameOver) return; }
+    }
+  } else robot.stuckMeter = Math.max(0, robot.stuckMeter - dt * 50);
+
+  if (robot.dropPanic > 0) { robot.dropPanic -= dt; robot.vx = -Math.cos(robot.angle) * 150; robot.vy = -Math.sin(robot.angle) * 150; }
+  else if (robot.sockStuck > 0) { robot.sockStuck -= dt; robot.angle += dt * 12; robot.vx *= 0.88; robot.vy *= 0.88; }
+  else if (robot.stunTimer > 0) { robot.vx *= 0.84; robot.vy *= 0.84; }
+  else {
+    const accel = robot.onIce ? 1.8 : 10.5;
+    robot.vx += (ix * maxSpd * (robot.onIce ? 1.25 : 1.0) - robot.vx) * Math.min(1, accel * dt);
+    robot.vy += (iy * maxSpd * (robot.onIce ? 1.25 : 1.0) - robot.vy) * Math.min(1, accel * dt);
+    if (robot.onIce && Math.hypot(robot.vx, robot.vy) > 90) { addMissionProg('drift', dt); if (Math.random() < 0.18) { spawnBurst(robot.x, robot.y, '#38bdf8', 2, 60); stats.score += 4; } }
+    if (Math.hypot(robot.vx, robot.vy) > 12) {
+      const ta = Math.atan2(robot.vy, robot.vx); let diff = ta - robot.angle;
+      while (diff > Math.PI) diff -= 6.283; while (diff < -Math.PI) diff += 6.283;
+      robot.angle += diff * Math.min(1, 13 * dt);
+    }
+  }
+
+  // Black holes
+  for (const bh of blackHoles) {
+    const dx = bh.x - robot.x, dy = bh.y - robot.y, dist = Math.hypot(dx, dy);
+    if (dist < bh.pullR && dist > 8) {
+      const pull = (1 - dist / bh.pullR) * (isTurbo ? 120 : 280);
+      robot.vx += (dx / dist) * pull * dt; robot.vy += (dy / dist) * pull * dt;
+      if (dist < 26) {
+        if (isTurbo) {
+          robot.vx = Math.cos(robot.angle) * 430; robot.vy = Math.sin(robot.angle) * 430;
+          stats.score += 75; sfx.portal(); unlockAch('slingshot');
+          spawnBurst(bh.x, bh.y, '#c084fc', 14, 160); addPopup(robot.x, robot.y - 24, '🚀 ГРАВИ-РАЗГОН +75!', '#c084fc', 16);
+        } else {
+          const ra = Math.random() * 6.28; robot.vx = Math.cos(ra) * 280; robot.vy = Math.sin(ra) * 280;
+          camera.shake = 7; sfx.portal(); sayBubble('ЧЁРНАЯ ДЫРА!! 🌀', 1.5);
+          if (mode === 'hardcore') { damageRobot('ЧЁРНАЯ ДЫРА'); if (gameOver) return; }
+        }
+      }
+    }
+  }
+
+  if (isTurbo && Math.hypot(robot.vx, robot.vy) > 80 && Math.random() < 0.45) {
+    const bx = robot.x - Math.cos(robot.angle) * 16, by = robot.y - Math.sin(robot.angle) * 16;
+    particles.push({ x: bx, y: by, vx: -robot.vx * 0.25 + (Math.random() - 0.5) * 40, vy: -robot.vy * 0.25 + (Math.random() - 0.5) * 40, r: 3.5 + Math.random() * 2.5, color: isGhost ? '#c084fc' : (Math.random() < 0.5 ? '#fb923c' : '#fde047'), life: 0.28, maxLife: 0.28 });
+  }
+
+  let bonked = false, impactSpd = Math.hypot(robot.vx, robot.vy);
+  const nx = robot.x + robot.vx * dt, ny = robot.y + robot.vy * dt;
+  if (isGhost) {
+    if (isInsideBounds(Math.floor(nx / TILE), Math.floor(robot.y / TILE))) robot.x = nx; else robot.vx = -robot.vx * 0.4;
+    if (isInsideBounds(Math.floor(robot.x / TILE), Math.floor(ny / TILE))) robot.y = ny; else robot.vy = -robot.vy * 0.4;
+  } else {
+    if (!collidesWall(nx, robot.y, 15)) robot.x = nx; else { if (Math.abs(robot.vx) > 70) bonked = true; robot.vx = -robot.vx * 0.35; }
+    if (!collidesWall(robot.x, ny, 15)) robot.y = ny; else { if (Math.abs(robot.vy) > 70) bonked = true; robot.vy = -robot.vy * 0.35; }
+  }
+  if (!isGhost && collidesWall(robot.x, robot.y, 14)) {
+    let best = OPEN_SPOTS[0], bestD = 1e9;
+    for (const [tx, ty] of OPEN_SPOTS) { const wx = (tx + 0.5) * TILE, wy = (ty + 0.5) * TILE; const d = (wx - robot.x) ** 2 + (wy - robot.y) ** 2; if (d < bestD) { bestD = d; best = [wx, wy]; } }
+    robot.x = best[0]; robot.y = best[1];
+  }
+  if (!isGhost) {
+    for (const tb of tables) {
+      const lx = tb.w / 2 - 7, ly = tb.h / 2 - 7;
+      for (const [ox, oy] of [[-lx,-ly],[lx,-ly],[-lx,ly],[lx,ly]]) {
+        const dx = robot.x - (tb.x + ox), dy = robot.y - (tb.y + oy), dist = Math.hypot(dx, dy);
+        if (dist < robot.r + 5 && dist > 0.01) { robot.x = tb.x + ox + (dx / dist) * (robot.r + 5); robot.y = tb.y + oy + (dy / dist) * (robot.r + 5); if (Math.hypot(robot.vx, robot.vy) > 60) bonked = true; }
+      }
+    }
+  }
+
+  if (bonked && robot.bonkCooldown <= 0) {
+    robot.bonkCooldown = 0.6; robot.combo = 0; robot.comboTimer = 0;
+    stats.bonks++; camera.shake = 8; sfx.bonk();
+    spawnBurst(robot.x + Math.cos(robot.angle) * 14, robot.y + Math.sin(robot.angle) * 14, '#f87171', 10, 120);
+    if (mode !== 'zen' && mode !== 'hardcore') {
+      robot.bat = Math.max(0, robot.bat - 2.5);
+      addPopup(robot.x, robot.y - 24, 'БОНК!! −2.5%⚡', '#f87171', 17);
+    } else {
+      addPopup(robot.x, robot.y - 24, 'БОНК!!', '#f87171', 18);
+    }
+    sayBubble(['Ой! Плинтус!', 'Bump:4! Соседи слышали!', 'Крепкая стена!'][stats.bonks % 3], 1.4);
+    if (activeEvent.type === 'vlad_watch') addPopup(robot.x, robot.y - 44, 'Влад: «Опять ударился?!»', '#fbbf24', 13);
+    if (robot.carryingDragon) {
+      const dr = robot.carryingDragon; dr.riding = false; dr.cooldown = 4.5;
+      dr.x = robot.x - Math.cos(robot.angle) * 26; dr.y = robot.y - Math.sin(robot.angle) * 26;
+      robot.carryingDragon = null; sfx.dragon();
+    }
+    if (mode === 'hardcore' && (impactSpd > 165 || isTurbo)) {
+      damageRobot('СИЛЬНЫЙ БОНК');
+      if (gameOver) return;
+    }
+  }
+
+  const spd = Math.hypot(robot.vx, robot.vy);
+  if (spd > 15 && isFloor(Math.floor(robot.x / TILE), Math.floor(robot.y / TILE))) {
+    cctx.fillStyle = robot.combo >= 12 ? 'rgba(253, 224, 71, 0.14)' : 'rgba(186, 230, 253, 0.14)';
+    cctx.beginPath(); cctx.arc(robot.x, robot.y, 14, 0, 6.28); cctx.fill();
+  }
+  robot.brushAng += dt * (isTurbo ? 20 : 10); robot.lidarAng += dt * 8;
+  sfx.setHum(Math.min(1, spd / 210), isTurbo, running);
+
+  if (mode !== 'zen') {
+    const batFactor = Math.max(0.4, 1 - (save.upg.bat || 0) * 0.12);
+    const modeDrain = mode === 'hardcore' ? 1.28 : (mode === 'chaos' ? 1.15 : 0.88);
+    const scMult = activeEvent.type === 'short_circuit' ? 1.6 : (activeEvent.type === 'guests_coming' ? 1.4 : 1.0);
+    if (activeEvent.type === 'short_circuit' && Math.random() < 0.2) spawnBurst(robot.x, robot.y, '#fbbf24', 2, 70);
+    robot.bat = Math.max(0, robot.bat - modeDrain * scMult * batFactor * (isTurbo ? 2.1 : 1.0) * dt);
+    if (robot.bat <= 0) { endGame(false, 'Батарея 0% — пылесос уснул посреди квартиры! 🪫'); return; }
+  }
+
+  // Holographic Clone Twin!
+  if (cloneBot) {
+    cloneBot.timer -= dt;
+    let nearest = null, nd = 1e9;
+    for (const cr of crumbs) { if (cr.alive) { const d = Math.hypot(cr.x - cloneBot.x, cr.y - cloneBot.y); if (d < nd) { nd = d; nearest = cr; } } }
+    if (nearest) {
+      const a = Math.atan2(nearest.y - cloneBot.y, nearest.x - cloneBot.x);
+      cloneBot.x += Math.cos(a) * 230 * dt; cloneBot.y += Math.sin(a) * 230 * dt;
+      if (nd < 22) { nearest.alive = false; cleanedCrumbs++; stats.score += nearest.pts * 2; spawnBurst(nearest.x, nearest.y, '#38bdf8', 4, 55); sfx.crumb(robot.combo); }
+    }
+    if (cloneBot.timer <= 0) cloneBot = null;
+  }
+
+  // Crumbs + Magnet + Combo
+  const suckBonus = 1 + (save.upg.suck || 0) * 0.2;
+  const comboMult = robot.combo >= 15 ? 5 : (robot.combo >= 8 ? 3 : (robot.combo >= 3 ? 2 : 1));
+  if (comboMult > stats.maxCombo) stats.maxCombo = comboMult;
+  const binFull = mode !== 'zen' && robot.dust >= robot.dustMax;
+  const suckR = binFull ? 0 : ((robot.magnetTimer > 0 ? 225 : ((robot.lunchTimer > 0 || comboMult >= 5) ? 64 : (isTurbo ? 40 : 28))) * suckBonus * (binRatio >= 0.8 ? 0.72 : 1.0));
+  const eventPtsMult = (activeEvent.type === 'vlad_watch' || activeEvent.type === 'avito_threat' || activeEvent.type === 'guests_coming') ? 2 : 1;
+  const mult = comboMult * (robot.carryingDragon ? 2 : 1) * eventPtsMult * (mode === 'hardcore' ? 2.5 : 1);
+  const goalPct = targetCleanPct();
+
+  for (const cr of crumbs) {
+    if (!cr.alive) continue;
+    const d = Math.hypot(cr.x - robot.x, cr.y - robot.y);
+    if (binFull) {
+      if (d < 22 && robot.dustWarnCd <= 0) {
+        robot.dustWarnCd = 2.6;
+        sfx.drop();
+        sayBubble('🗑️ БАК ПОЛОН! НА КУХНЮ ВЫТРЯХИВАТЬ!', 2.2);
+        addPopup(robot.x, robot.y - 30, '🗑️ БАК 100%! НА КУХНЮ ⚡', '#fbbf24', 15);
+      }
+      continue;
+    }
+    if (d < suckR) {
+      if (d < 18) {
+        cr.alive = false; cleanedCrumbs++; robot.combo++; robot.comboTimer = 3.0;
+        if (mode !== 'zen') {
+          robot.dust = Math.min(robot.dustMax, robot.dust + 1);
+          if (robot.dust >= robot.dustMax * 0.5) robot.dumpBonusReady = true;
+          if (robot.dust === robot.dustMax) {
+            showBanner('🗑️ ПЫЛЕСБОРНИК 100%!', 'Бак забит шерстью и крошками — езжай на КУХНЮ вытряхнуть ⚡!', '#fbbf24', 2.8);
+            sfx.alarm();
+          }
+        }
+        addMissionProg('combo', 1); stats.score += Math.round(cr.pts * mult); sfx.crumb(robot.combo);
+        spawnBurst(cr.x, cr.y, cr.col, 4, 55);
+        if (cleanedCrumbs === Math.ceil(totalCrumbs * (goalPct / 100))) { showBanner(`🎉 ${goalPct}% ЧИСТО!`, 'Возвращайся на КУХНЮ к зелёной базе ⚡!', '#34d399', 3.0); sfx.powerup(); }
+      } else {
+        const pullSpd = robot.magnetTimer > 0 ? 7.5 : 11;
+        cr.x += (robot.x - cr.x) * Math.min(1, pullSpd * dt);
+        cr.y += (robot.y - cr.y) * Math.min(1, pullSpd * dt);
+      }
+    }
+  }
+
+  if (robot.dropPanic <= 0 && robot.tapeTimer <= 0 && !isTurbo && !isLavaHover && !isGhost) {
+    for (const rg of rugs) if (Math.abs(robot.x - rg.x) < rg.w * 0.46 && Math.abs(robot.y - rg.y) < rg.h * 0.46) { robot.dropPanic = 0.6; camera.shake = 5; sfx.drop(); sayBubble('ААА!! ПРОПАСТЬ!!', 1.4); addPopup(robot.x, robot.y - 26, 'stop by drop!', '#fbbf24', 16); break; }
+  }
+  if (robot.sockStuck <= 0 && !isGhost) {
+    for (const sk of socks) if (sk.active && Math.hypot(robot.x - sk.x, robot.y - sk.y) < robot.r + 11) { sk.active = false; robot.sockStuck = 4.5; camera.shake = 7; sfx.sock(); sayBubble('НОСОК!! ЖМИ ПЛЮЙ!', 2.0); addPopup(robot.x, robot.y - 28, '🧦 ЗАЖЕВАЛ НОСОК!', '#c084fc', 16); break; }
+  }
+  for (const lg of legos) {
+    if (!lg.active) continue;
+    if (Math.hypot(robot.x - lg.x, robot.y - lg.y) < robot.r + 10) {
+      if (isTurbo || isLavaHover) { lg.active = false; hitStop = 0.03; stats.score += 55 * comboMult; addMissionProg('lego', 1); unlockAch('lego'); sfx.spit(); spawnBurst(lg.x, lg.y, lg.color, 14, 140); addPopup(lg.x, lg.y - 22, `🧱 LEGO +${55 * comboMult}!`, '#facc15', 16); }
+      else if (!isGhost) {
+        const a = Math.atan2(robot.y - lg.y, robot.x - lg.x); robot.vx = Math.cos(a) * 210; robot.vy = Math.sin(a) * 210; robot.combo = 0; camera.shake = 7; sfx.bonk(); sayBubble('АЙ!! LEGO!!', 1.4);
+        if (mode === 'hardcore') { damageRobot('ОСТРОЕ LEGO'); if (gameOver) return; }
+      }
+    }
+  }
+  if (portals.length === 2 && robot.portalCd <= 0) {
+    for (let pi = 0; pi < 2; pi++) if (Math.hypot(robot.x - portals[pi].x, robot.y - portals[pi].y) < 22) {
+      const dest = portals[1 - pi]; robot.x = dest.x; robot.y = dest.y; robot.portalCd = 2.6; camera.shake = 6; sfx.portal();
+      shockwaves.push({ x: dest.x, y: dest.y, r: 10, maxR: 75, col: '#c084fc', life: 0.4, maxLife: 0.4 });
+      addMissionProg('portal', 1); sayBubble('SLAM ТЕЛЕПОРТ!! 🌀', 1.6); break;
+    }
+  }
+  for (const sl of slippers) {
+    if (sl.cd > 0) sl.cd -= dt; sl.timer -= dt;
+    const distSl = Math.hypot(robot.x - sl.x, robot.y - sl.y);
+    const aggroR = mode === 'hardcore' ? 245 : (mode === 'zen' ? 0 : 140);
+    const chaseSpd = mode === 'hardcore' ? 114 : 88;
+    if (aggroR > 0 && !isGhost && distSl < aggroR && distSl > 10) {
+      sl.aggro = true;
+      const a = Math.atan2(robot.y - sl.y, robot.x - sl.x);
+      sl.vx += (Math.cos(a) * chaseSpd - sl.vx) * Math.min(1, 5 * dt);
+      sl.vy += (Math.sin(a) * chaseSpd - sl.vy) * Math.min(1, 5 * dt);
+    } else {
+      sl.aggro = false;
+      if (sl.timer <= 0) { sl.timer = 1.6 + Math.random() * 2; const a = Math.random() * 6.28; sl.vx = Math.cos(a) * 65; sl.vy = Math.sin(a) * 65; }
+    }
+    const snx = sl.x + sl.vx * dt, sny = sl.y + sl.vy * dt;
+    if (!collidesWall(snx, sl.y, 15)) sl.x = snx; else sl.vx = -sl.vx;
+    if (!collidesWall(sl.x, sny, 15)) sl.y = sny; else sl.vy = -sl.vy;
+    sl.angle = Math.atan2(sl.vy, sl.vx);
+    if (!isGhost && sl.cd <= 0 && Math.hypot(robot.x - sl.x, robot.y - sl.y) < robot.r + 16) {
+      sl.cd = 2.2; const a = Math.atan2(robot.y - sl.y, robot.x - sl.x); robot.vx = Math.cos(a) * 260; robot.vy = Math.sin(a) * 260;
+      robot.combo = 0; camera.shake = 9; sfx.bonk(); addPopup(sl.x, sl.y - 24, '👟 ВЛАД: «КУДА ПО НОГАМ?!»', '#fb923c', 15);
+      if (mode === 'hardcore') { damageRobot('ТАПОК ВЛАДА'); if (gameOver) return; }
+    }
+  }
+  for (const u of ufos) {
+    u.bob += dt * 4; if (u.stun > 0) { u.stun -= dt; continue; }
+    const ufoSpd = mode === 'hardcore' ? 102 : 78;
+    const distT = Math.hypot(u.tx - u.x, u.ty - u.y);
+    if (distT < 25) { const [rx, ry] = OPEN_SPOTS[Math.floor(Math.random() * OPEN_SPOTS.length)]; u.tx = (rx + 0.5) * TILE; u.ty = (ry + 0.5) * TILE; }
+    else { u.x += ((u.tx - u.x) / distT) * ufoSpd * dt; u.y += ((u.ty - u.y) / distT) * ufoSpd * dt; }
+    u.dropTimer -= dt;
+    if (u.dropTimer <= 0 && isFloor(Math.floor(u.x / TILE), Math.floor(u.y / TILE))) { u.dropTimer = mode === 'hardcore' ? 3.8 : 4.5; crumbs.push({ x: u.x, y: u.y, r: 5.5, col: '#a3e635', pts: 30, alive: true }); totalCrumbs++; spawnBurst(u.x, u.y, '#a3e635', 5, 45); }
+    if (mode === 'hardcore') {
+      u.shootCd = (u.shootCd || 2.5) - dt;
+      const dRob = Math.hypot(robot.x - u.x, robot.y - u.y);
+      if (u.shootCd <= 0 && dRob < 420 && dRob > 40) {
+        u.shootCd = 2.7 + Math.random() * 1.1;
+        const ang = Math.atan2(robot.y - u.y, robot.x - u.x);
+        ufoShots.push({ x: u.x, y: u.y, vx: Math.cos(ang) * 195, vy: Math.sin(ang) * 195, life: 3.2 });
+        sfx.plasma();
+        spawnBurst(u.x, u.y, '#ef4444', 6, 80);
+      }
+    }
+  }
+  for (let i = ufoShots.length - 1; i >= 0; i--) {
+    const sh = ufoShots[i];
+    sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.life -= dt;
+    if (sh.life <= 0 || collidesWall(sh.x, sh.y, 5)) {
+      spawnBurst(sh.x, sh.y, '#f87171', 5, 70); ufoShots.splice(i, 1); continue;
+    }
+    if (!isGhost && Math.hypot(sh.x - robot.x, sh.y - robot.y) < robot.r + 7) {
+      ufoShots.splice(i, 1);
+      damageRobot('ПЛАЗМА НЛО');
+      if (gameOver) return;
+    }
+  }
+  for (const dr of dragons) {
+    dr.wing += dt * 14; if (dr.cooldown > 0) dr.cooldown -= dt;
+    if (dr.riding) { dr.x = robot.x; dr.y = robot.y; dr.angle = robot.angle; addMissionProg('dragon', dt); if (Math.random() < 0.05) stats.score += 3; continue; }
+    dr.wanderTimer -= dt;
+    if (dr.wanderTimer <= 0) { dr.wanderTimer = 1.5 + Math.random() * 2; const a = Math.random() * 6.28; dr.vx = Math.cos(a) * 65; dr.vy = Math.sin(a) * 65; }
+    const dnx = dr.x + dr.vx * dt, dny = dr.y + dr.vy * dt;
+    if (!collidesWall(dnx, dr.y, 13)) dr.x = dnx; else dr.vx = -dr.vx;
+    if (!collidesWall(dr.x, dny, 13)) dr.y = dny; else dr.vy = -dr.vy;
+    dr.angle = Math.atan2(dr.vy, dr.vx);
+    if (!robot.carryingDragon && dr.cooldown <= 0 && Math.hypot(dr.x - robot.x, dr.y - robot.y) < 30) {
+      dr.riding = true; robot.carryingDragon = dr; sfx.dragon(); unlockAch('dragon');
+      sayBubble('Дракончик на борту! x2! 🐉', 2.2); addPopup(robot.x, robot.y - 30, '🐉 ДРАКОН x2!', '#fb923c', 16);
+    }
+  }
+  for (const pu of powerups) {
+    if (!pu.active) continue;
+    pu.bob += dt * 4;
+    if (Math.hypot(robot.x - pu.x, robot.y - pu.y) < robot.r + 16) {
+      pu.active = false; spawnBurst(pu.x, pu.y, '#c084fc', 16, 130);
+      if (pu.type === 'ghost') { const dur = 6.5 + (save.upg.ghost || 0) * 2; robot.ghostTimer = Math.max(robot.ghostTimer, dur); stats.score += 120; sfx.ghost(); sayBubble('СКВОЗЬ СТЕНЫ!! 👻', 2.0); addPopup(pu.x, pu.y - 22, `👻 ФАЗА (${Math.round(dur)}с)!`, '#e9d5ff', 16); }
+      else if (pu.type === 'clone') { cloneBot = { x: robot.x + 25, y: robot.y, timer: 11.0 }; stats.score += 120; sfx.portal(); unlockAch('clone'); sayBubble('ГОЛО-КЛОН ЗАПУЩЕН!! 👥', 2.0); addPopup(pu.x, pu.y - 22, '👥 КЛОН-ПОМОЩНИК!', '#38bdf8', 16); }
+      else if (pu.type === 'magnet') { robot.magnetTimer = 8.5; stats.score += 100; sfx.powerup(); sayBubble('МАГНИТ ПЫЛИ!! 🧲', 2.0); addPopup(pu.x, pu.y - 22, '🧲 СУПЕР-МАГНИТ!', '#f472b6', 16); }
+      else if (pu.type === 'lunch') { robot.lunchTimer = 6.5; stats.score += 100; sfx.powerup(); sayBubble('S98_lunch_init: ОБЕД!! 🔥', 2.0); addPopup(pu.x, pu.y - 20, '🍞 ОБЕД!', '#fb923c', 16); }
+      else if (pu.type === 'tape') { robot.tapeTimer = 12.0; stats.score += 80; sfx.powerup(); addPopup(pu.x, pu.y - 20, '⬜ БЕЛЫЙ СКОТЧ!', '#f8fafc', 15); }
+      else if (pu.type === 'repair') { robot.hp = Math.min(robot.maxHp, robot.hp + 1); robot.bat = Math.min(100, robot.bat + 15); stats.score += 100; sfx.win(); sayBubble('🔧 КОРПУС ПОЧИНЕН! +1 HP', 2.0); addPopup(pu.x, pu.y - 22, '🔧 +1 HP ⚡+15%', '#34d399', 16); }
+      else { robot.bat = Math.min(100, robot.bat + 28); stats.score += 60; sfx.powerup(); addPopup(pu.x, pu.y - 20, '🔋 +28%!', '#34d399', 16); }
+    }
+  }
+  if (pizza) {
+    pizza.timer -= dt; pizza.bob += dt * 5;
+    if (Math.hypot(robot.x - pizza.x, robot.y - pizza.y) < robot.r + 18) { stats.score += 250; robot.bat = Math.min(100, robot.bat + 15); sfx.win(); spawnBurst(pizza.x, pizza.y, '#fbbf24', 18, 150); addPopup(pizza.x, pizza.y - 24, '🍕 ПИЦЦА +250 ⚡+15%', '#fbbf24', 17); pizza = null; pizzaNextIn = 20; }
+    else if (pizza.timer <= 0) { pizza = null; pizzaNextIn = 18; }
+  } else {
+    pizzaNextIn -= dt;
+    if (pizzaNextIn <= 0) { const p = pickSpot(140, [], 40, 1); if (p) { pizza = { x: p.x, y: p.y, timer: 16, bob: 0 }; showBanner('🍕 КОСМИЧЕСКАЯ ПИЦЦА!', 'Золотая точка на миникарте! +250 и заряд!', '#fbbf24', 2.2); sfx.tone(740, 0.1, 'sine', 0.12, 920); } pizzaNextIn = 22; }
+  }
+
+  for (let i = flyingSocks.length - 1; i >= 0; i--) { const fs = flyingSocks[i]; fs.x += fs.vx * dt; fs.y += fs.vy * dt; fs.rot += dt * 16; fs.life -= dt; if (fs.life <= 0 || collidesWall(fs.x, fs.y, 6)) { spawnBurst(fs.x, fs.y, fs.color, 6, 70); flyingSocks.splice(i, 1); } }
+  for (let i = shockwaves.length - 1; i >= 0; i--) { const sw = shockwaves[i]; sw.life -= dt; sw.r = sw.maxR * (1 - sw.life / sw.maxLife); if (sw.life <= 0) shockwaves.splice(i, 1); }
+  for (let i = laserBeams.length - 1; i >= 0; i--) { laserBeams[i].life -= dt; if (laserBeams[i].life <= 0) laserBeams.splice(i, 1); }
+  for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.92; p.vy *= 0.92; p.life -= dt; if (p.life <= 0) particles.splice(i, 1); }
+  for (let i = popups.length - 1; i >= 0; i--) { const p = popups[i]; p.y += p.vy * dt; p.life -= dt; if (p.life <= 0) popups.splice(i, 1); }
+
+  const cleanPct = (cleanedCrumbs / Math.max(1, totalCrumbs)) * 100;
+  if (Math.hypot(robot.x - DOCK_X, robot.y - DOCK_Y) < 34 && spd < 95) {
+    robot.bat = Math.min(100, robot.bat + 18 * dt);
+    if (mode !== 'zen' && robot.dust > 0) {
+      robot.dust = Math.max(0, robot.dust - robot.dustMax * 1.45 * dt);
+      if (Math.random() < 0.35) spawnBurst(DOCK_X, DOCK_Y, '#cbd5e1', 2, 55);
+      if (robot.dust <= 0 && robot.dumpBonusReady) {
+        robot.dumpBonusReady = false;
+        stats.score += 120;
+        sfx.powerup();
+        addPopup(DOCK_X, DOCK_Y - 28, '🗑️ ВЫСЫПАЛ 2 КГ ШЕРСТИ И СКРЕПОК! +120', '#34d399', 15);
+        sayBubble('Фух, аж легче ехать стало! 🗑️', 2.0);
+      }
+    }
+    if (cleanPct >= goalPct && mode !== 'zen') { robot.dockStay += dt; if (robot.dockStay > 0.65) { endGame(true, `Убрал ${Math.round(cleanPct)}% квартиры и вернулся на базу в Кухню! ⚡`); return; } }
+  } else robot.dockStay = 0;
+
+  camera.x += (robot.x + robot.vx * 0.2 - camera.x) * Math.min(1, 7 * dt);
+  camera.y += (robot.y + robot.vy * 0.2 - camera.y) * Math.min(1, 7 * dt);
+  camera.zoom += ((viewW < 640 ? 0.92 : 1.08) * (isTurbo ? 0.93 : 1.0) - camera.zoom) * Math.min(1, 4.5 * dt);
+  camera.shake *= Math.pow(0.04, dt);
+
+  const batInt = Math.round(robot.bat), cleanInt = Math.round(cleanPct);
+  document.getElementById('batTxt').textContent = mode === 'zen' ? '∞' : `${batInt}%`;
+  const batBar = document.getElementById('batBar'); batBar.style.width = `${mode === 'zen' ? 100 : batInt}%`;
+  batBar.style.background = batInt > 40 ? '#34d399' : (batInt > 18 ? '#fbbf24' : '#f87171');
+  document.getElementById('cleanTxt').textContent = `${cleanInt}%`;
+  document.getElementById('cleanBar').style.width = `${Math.min(100, cleanInt)}%`;
+  if (mode !== 'zen') {
+    const binInt = Math.min(100, Math.round((robot.dust / Math.max(1, robot.dustMax)) * 100));
+    document.getElementById('binTxt').textContent = `${binInt}%`;
+    const binBar = document.getElementById('binBar');
+    binBar.style.width = `${binInt}%`;
+    binBar.style.background = binInt >= 100 ? '#ef4444' : (binInt >= 80 ? '#fbbf24' : '#94a3b8');
+    document.getElementById('binPill').classList.toggle('hc-danger', binInt >= 100);
+  }
+  document.getElementById('scoreTxt').textContent = stats.score;
+  if (mode === 'hardcore') {
+    document.getElementById('hpTxt').textContent = '❤️'.repeat(Math.max(0, robot.hp)) + '🖤'.repeat(Math.max(0, robot.maxHp - robot.hp));
+    const mm = Math.floor(hcTimeLeft / 60), ss = Math.floor(hcTimeLeft % 60);
+    document.getElementById('timerTxt').textContent = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+    document.getElementById('timerPill').classList.toggle('hc-danger', hcTimeLeft <= 30);
+    const hb = document.getElementById('heatBar');
+    hb.style.width = `${Math.round(robot.heat)}%`;
+    hb.style.background = robot.overheated > 0 ? '#ef4444' : (robot.heat > 70 ? '#f97316' : '#fbbf24');
+  }
+  const cp = document.getElementById('comboPill');
+  if (comboMult > 1) { cp.style.display = 'flex'; document.getElementById('comboTxt').textContent = `x${comboMult}`; } else cp.style.display = 'none';
+  const gp = document.getElementById('ghostPill');
+  if (robot.ghostTimer > 0 && mode !== 'zen') { gp.style.display = 'flex'; document.getElementById('ghostTxt').textContent = `${Math.ceil(robot.ghostTimer)}с`; } else gp.style.display = 'none';
+
+  const pl = document.getElementById('pulseLabel');
+  if (robot.sockStuck > 0) { btnPulse.classList.add('urgent'); btnPulse.classList.remove('cd'); pl.textContent = 'ПЛЮЙ!'; }
+  else if (robot.pulseCd > 0) { btnPulse.classList.remove('urgent'); btnPulse.classList.add('cd'); pl.textContent = `${Math.ceil(robot.pulseCd)}с`; }
+  else { btnPulse.classList.remove('urgent', 'cd'); pl.textContent = 'ЛАЗЕР'; }
+}
+
+// === RENDERING ===
+function draw() {
+  ctx.fillStyle = '#080c15'; ctx.fillRect(0, 0, viewW, viewH);
+
+  ctx.save();
+  const shX = (Math.random() - 0.5) * camera.shake, shY = (Math.random() - 0.5) * camera.shake;
+  ctx.translate(viewW / 2 + shX, viewH / 2 + shY);
+  ctx.scale(camera.zoom, camera.zoom);
+  ctx.translate(-camera.x, -camera.y);
+
+  ctx.drawImage(staticCanvas, 0, 0);
+  ctx.drawImage(cleanCanvas, 0, 0);
+
+  if (activeEvent.type === 'lava') { ctx.fillStyle = `rgba(234,88,12,${0.18 + 0.08 * Math.sin(timeElapsed * 7)})`; ctx.fillRect(0, 0, WORLD_W, WORLD_H); }
+
+  // Charger Dock (Кухня)
+  const pulse = 0.5 + 0.5 * Math.sin(timeElapsed * 5);
+  const cleanPct = (cleanedCrumbs / Math.max(1, totalCrumbs)) * 100;
+  const goalPct = targetCleanPct();
+  const irG = ctx.createRadialGradient(DOCK_X, DOCK_Y, 6, DOCK_X, DOCK_Y, 46 + pulse * 14);
+  irG.addColorStop(0, cleanPct >= goalPct ? 'rgba(52,211,153,0.62)' : 'rgba(52,211,153,0.28)'); irG.addColorStop(1, 'rgba(52,211,153,0)');
+  ctx.fillStyle = irG; ctx.beginPath(); ctx.arc(DOCK_X, DOCK_Y, 58, 0, 6.28); ctx.fill();
+  ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.roundRect(DOCK_X - 22, DOCK_Y - 16, 44, 24, 6); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fbbf24'; ctx.fillRect(DOCK_X - 11, DOCK_Y - 4, 7, 5); ctx.fillRect(DOCK_X + 4, DOCK_Y - 4, 7, 5);
+  ctx.fillStyle = '#34d399'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(cleanPct >= goalPct ? '⚡ КУХНЯ: ДОМОЙ!' : '⚡ БАЗА (КУХНЯ)', DOCK_X, DOCK_Y - 22);
+
+  for (const rg of rugs) { ctx.save(); ctx.translate(rg.x, rg.y); ctx.fillStyle = '#0f172a'; ctx.strokeStyle = robot.tapeTimer > 0 ? '#38bdf8' : '#334155'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(-rg.w / 2, -rg.h / 2, rg.w, rg.h, 8); ctx.fill(); ctx.stroke(); ctx.fillStyle = robot.tapeTimer > 0 ? '#7dd3fc' : '#f87171'; ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.fillText(robot.tapeTimer > 0 ? 'СКОТЧ OK' : 'ОБРЫВ?!', 0, 4); ctx.restore(); }
+  for (const pd of puddles) { ctx.save(); ctx.translate(pd.x, pd.y); ctx.rotate(pd.rot); ctx.fillStyle = 'rgba(56,189,248,0.38)'; ctx.strokeStyle = 'rgba(186,230,253,0.75)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 0, pd.rx, pd.ry, 0, 0, 6.28); ctx.fill(); ctx.stroke(); ctx.restore(); }
+  for (const cb of cables) { ctx.save(); ctx.translate(cb.x, cb.y); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-16, -6); ctx.bezierCurveTo(-6, -18, 10, 18, 16, 4); ctx.stroke(); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore(); }
+  for (const pt of portals) { ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(timeElapsed * 4); const pg = ctx.createRadialGradient(0, 0, 3, 0, 0, 22); pg.addColorStop(0, '#fff'); pg.addColorStop(0.45, pt.color); pg.addColorStop(1, 'rgba(168,85,247,0)'); ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(0, 0, 22, 0, 6.28); ctx.fill(); ctx.strokeStyle = '#f5d0fe'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.arc(0, 0, 16, 0, 6.28); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); }
+  for (const bh of blackHoles) { ctx.save(); ctx.translate(bh.x, bh.y); const hg = ctx.createRadialGradient(0, 0, 10, 0, 0, 48); hg.addColorStop(0, 'rgba(168,85,247,0.7)'); hg.addColorStop(0.5, 'rgba(236,72,153,0.25)'); hg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, 0, 48, 0, 6.28); ctx.fill(); ctx.rotate(-timeElapsed * 5); ctx.strokeStyle = '#f0abfc'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(0, 0, 24, 0, 6.28); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#020617'; ctx.beginPath(); ctx.arc(0, 0, 15, 0, 6.28); ctx.fill(); ctx.restore(); }
+
+  for (const cr of crumbs) if (cr.alive) { ctx.fillStyle = cr.col; ctx.beginPath(); ctx.arc(cr.x, cr.y, cr.r, 0, 6.28); ctx.fill(); }
+  for (const lg of legos) if (lg.active) { ctx.save(); ctx.translate(lg.x, lg.y); ctx.rotate(lg.rot); ctx.fillStyle = lg.color; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1.5; ctx.fillRect(-9, -6, 18, 12); ctx.strokeRect(-9, -6, 18, 12); ctx.fillStyle = 'rgba(255,255,255,0.45)'; for (const sx of [-4, 4]) for (const sy of [-2.5, 2.5]) { ctx.beginPath(); ctx.arc(sx, sy, 1.8, 0, 6.28); ctx.fill(); } ctx.restore(); }
+  for (const sk of socks) if (sk.active) { ctx.save(); ctx.translate(sk.x, sk.y); ctx.rotate(sk.rot); ctx.fillStyle = sk.color; ctx.beginPath(); ctx.roundRect(-10, -5, 16, 9, 4); ctx.roundRect(0, -5, 9, 15, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(-7, -5, 3, 9); ctx.restore(); }
+
+  const pIcon = { ghost: '👻', clone: '👥', magnet: '🧲', lunch: '🍞', tape: '⬜', battery: '🔋', repair: '🔧' };
+  const pCol = { ghost: '#c084fc', clone: '#38bdf8', magnet: '#f472b6', lunch: '#fb923c', tape: '#f8fafc', battery: '#34d399', repair: '#ef4444' };
+  for (const pu of powerups) {
+    if (!pu.active) continue;
+    const by = pu.y + Math.sin(pu.bob) * 4;
+    ctx.fillStyle = 'rgba(15,23,42,0.88)'; ctx.strokeStyle = pCol[pu.type] || '#38bdf8'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(pu.x, by, 15, 0, 6.28); ctx.fill(); ctx.stroke();
+    ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pIcon[pu.type] || '⚡', pu.x, by + 1);
+  }
+  ctx.textBaseline = 'alphabetic';
+  if (pizza) {
+    const py = pizza.y + Math.sin(pizza.bob) * 5;
+    const g = ctx.createRadialGradient(pizza.x, py, 4, pizza.x, py, 30); g.addColorStop(0, 'rgba(251,191,36,0.75)'); g.addColorStop(1, 'rgba(251,191,36,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(pizza.x, py, 30, 0, 6.28); ctx.fill();
+    ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🍕', pizza.x, py);
+    ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#fef08a'; ctx.font = 'bold 11px monospace'; ctx.fillText(`${Math.ceil(pizza.timer)}s`, pizza.x, py - 18);
+  }
+  for (const sl of slippers) {
+    ctx.save(); ctx.translate(sl.x, sl.y);
+    if (sl.aggro) {
+      ctx.strokeStyle = 'rgba(239,68,68,0.75)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 21 + Math.sin(timeElapsed * 12) * 3, 0, 6.28); ctx.stroke();
+      ctx.fillStyle = '#ef4444'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', 0, -20);
+    }
+    ctx.rotate(sl.angle); const st = Math.sin(timeElapsed * (sl.aggro ? 16 : 9)) * 4;
+    ctx.fillStyle = sl.aggro ? '#991b1b' : '#475569'; ctx.strokeStyle = sl.aggro ? '#fca5a5' : '#cbd5e1'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(st, -7, 11, 5.5, 0, 0, 6.28); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(-st, 7, 11, 5.5, 0, 0, 6.28); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  for (const sh of ufoShots) {
+    const pg = ctx.createRadialGradient(sh.x, sh.y, 1, sh.x, sh.y, 13);
+    pg.addColorStop(0, '#fff'); pg.addColorStop(0.45, '#ef4444'); pg.addColorStop(1, 'rgba(239,68,68,0)');
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(sh.x, sh.y, 13, 0, 6.28); ctx.fill();
+  }
+
+  for (const sw of shockwaves) { ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife); ctx.strokeStyle = sw.col; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, 6.28); ctx.stroke(); }
+  for (const lb of laserBeams) { ctx.globalAlpha = Math.max(0, lb.life / lb.maxLife); ctx.strokeStyle = lb.col; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(lb.x1, lb.y1); ctx.lineTo(lb.x2, lb.y2); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
+  ctx.globalAlpha = 1;
+
+  // Holographic Clone Twin!
+  if (cloneBot) {
+    ctx.save(); ctx.translate(cloneBot.x, cloneBot.y); ctx.globalAlpha = 0.65;
+    ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, 14, 0, 6.28); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('КЛОН', 0, -18);
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+
+  // ROBOT MIDEA M7
+  const hoverOff = activeEvent.type === 'lava' ? Math.sin(timeElapsed * 8) * 5 - 8 : 0;
+  ctx.save(); ctx.translate(robot.x, robot.y + hoverOff);
+  if (robot.ghostTimer > 0) ctx.globalAlpha = 0.62;
+  else if (robot.invuln > 0 && Math.floor(timeElapsed * 18) % 2 === 0) ctx.globalAlpha = 0.35;
+
+  if (robot.magnetTimer > 0) {
+    ctx.strokeStyle = 'rgba(244,114,182,0.5)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.arc(0, 0, 44 + Math.sin(timeElapsed * 10) * 6, 0, 6.28); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (robot.combo >= 15 || robot.ghostTimer > 0) {
+    const fg = ctx.createRadialGradient(0, 0, 14, 0, 0, 38);
+    fg.addColorStop(0, robot.ghostTimer > 0 ? 'rgba(192,132,252,0.65)' : 'rgba(250,204,21,0.55)'); fg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(0, 0, 38, 0, 6.28); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.beginPath(); ctx.arc(3, 5 - hoverOff, robot.r + 1, 0, 6.28); ctx.fill();
+  ctx.rotate(robot.angle);
+
+  if (activeEvent.type === 'night_reboot' || activeEvent.type === 'night_mode' || activeEvent.type === 'blackout_glitch') {
+    const hg = ctx.createRadialGradient(12, 0, 4, 85, 0, 145); hg.addColorStop(0, 'rgba(254,249,195,0.44)'); hg.addColorStop(1, 'rgba(254,249,195,0)');
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.moveTo(10, 0); ctx.arc(10, 0, 165, -0.52, 0.52); ctx.closePath(); ctx.fill();
+  }
+  for (const side of [-1, 1]) {
+    ctx.save(); ctx.translate(10, side * 12); ctx.rotate(robot.brushAng * side);
+    ctx.strokeStyle = 'rgba(226,232,240,0.9)'; ctx.lineWidth = 2;
+    for (let k = 0; k < 3; k++) { const a = k * 2.094; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 11, Math.sin(a) * 11); ctx.stroke(); }
+    ctx.restore();
+  }
+  const bg = ctx.createRadialGradient(-4, -4, 2, 0, 0, robot.r);
+  if (robotSkin === 'nexus') { bg.addColorStop(0, '#334155'); bg.addColorStop(0.75, '#0f172a'); bg.addColorStop(1, '#020617'); }
+  else if (robotSkin === 'cyber') { bg.addColorStop(0, '#e9d5ff'); bg.addColorStop(0.7, '#a855f7'); bg.addColorStop(1, '#581c87'); }
+  else if (robotSkin === 'ferrari') { bg.addColorStop(0, '#fca5a5'); bg.addColorStop(0.7, '#ef4444'); bg.addColorStop(1, '#991b1b'); }
+  else { bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.75, '#e2e8f0'); bg.addColorStop(1, '#94a3b8'); }
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(0, 0, robot.r, 0, 6.28); ctx.fill();
+  if (robotSkin === 'ferrari') { ctx.fillStyle = '#fff'; ctx.fillRect(-robot.r + 3, -2, robot.r * 2 - 6, 4); }
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(0, 0, robot.r - 1.5, -1.1, 1.1); ctx.stroke();
+  const ledCol = robot.ghostTimer > 0 ? '#e9d5ff' : (robot.stunTimer > 0 ? '#ef4444' : (robot.sockStuck > 0 ? '#c084fc' : (robot.lunchTimer > 0 || turboPressed ? '#fb923c' : '#38bdf8')));
+  ctx.strokeStyle = ledCol; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(0, 0, robot.r - 5.5, 0, 6.28); ctx.stroke();
+  ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(-4, 0, 5.8, 0, 6.28); ctx.fill();
+  ctx.fillStyle = ledCol; ctx.beginPath(); ctx.arc(-4 + Math.cos(robot.lidarAng) * 2.8, Math.sin(robot.lidarAng) * 2.8, 1.9, 0, 6.28); ctx.fill();
+
+  if (robot.dropPanic > 0) {
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(7, -4.5, 3, 0, 6.28); ctx.arc(7, 4.5, 3, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(7.5, -4.5, 1.5, 0, 6.28); ctx.arc(7.5, 4.5, 1.5, 0, 6.28); ctx.fill();
+  } else if (turboPressed || robot.lunchTimer > 0) {
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(5, -8, 4.5, 6.5); ctx.fillRect(5, 1.5, 4.5, 6.5); ctx.fillRect(6.5, -1.5, 1.5, 3);
+  } else {
+    ctx.fillStyle = robotSkin === 'nexus' ? '#38bdf8' : '#0f172a';
+    ctx.beginPath(); ctx.arc(7.5, -4.2, 2, 0, 6.28); ctx.arc(7.5, 4.2, 2, 0, 6.28); ctx.fill();
+  }
+  if (robot.sockStuck > 0) { ctx.fillStyle = '#f43f5e'; ctx.fillRect(robot.r - 4, -5, 12, 10); }
+  ctx.restore(); ctx.globalAlpha = 1;
+
+  for (const dr of dragons) {
+    ctx.save(); ctx.translate(dr.x, dr.y + (dr.riding ? -6 + hoverOff : Math.sin(timeElapsed * 6) * 3)); ctx.rotate(dr.angle);
+    const flap = Math.sin(dr.wing) * 8;
+    ctx.fillStyle = '#fb923c';
+    ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(-6, -15 - flap); ctx.lineTo(6, -10); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(-6, 15 + flap); ctx.lineTo(6, 10); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.ellipse(0, 0, 10, 6.5, 0, 0, 6.28); ctx.fill();
+    ctx.beginPath(); ctx.arc(9, 0, 5.5, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(11, -2, 1.5, 0, 6.28); ctx.arc(11, 2, 1.5, 0, 6.28); ctx.fill();
+    ctx.restore();
+  }
+  for (const tb of tables) {
+    ctx.save(); ctx.translate(tb.x, tb.y); ctx.fillStyle = '#78350f';
+    const lx = tb.w / 2 - 7, ly = tb.h / 2 - 7;
+    for (const [ox, oy] of [[-lx,-ly],[lx,-ly],[-lx,ly],[lx,ly]]) { ctx.beginPath(); ctx.arc(ox, oy, 6, 0, 6.28); ctx.fill(); }
+    ctx.fillStyle = 'rgba(180,130,75,0.36)'; ctx.strokeStyle = 'rgba(251,191,36,0.75)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(-tb.w / 2, -tb.h / 2, tb.w, tb.h, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(254,243,199,0.88)'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('СТОЛ «2 ДЕК»', 0, 4);
+    ctx.restore();
+  }
+  for (const u of ufos) {
+    if (u.stun > 0) continue;
+    const uy = u.y + Math.sin(u.bob) * 6 - 12;
+    ctx.fillStyle = 'rgba(163,230,53,0.22)'; ctx.beginPath(); ctx.ellipse(u.x, u.y + 4, 18, 10, 0, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#475569'; ctx.strokeStyle = '#a3e635'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(u.x, uy, 20, 9, 0, 0, 6.28); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(u.x, uy - 5, 8, Math.PI, 0); ctx.fill();
+    for (let k = -12; k <= 12; k += 8) { ctx.fillStyle = (Math.floor(timeElapsed * 8 + k) % 2 === 0) ? '#fde047' : '#a3e635'; ctx.beginPath(); ctx.arc(u.x + k, uy, 2.2, 0, 6.28); ctx.fill(); }
+  }
+
+  for (const fs of flyingSocks) { ctx.save(); ctx.translate(fs.x, fs.y); ctx.rotate(fs.rot); ctx.fillStyle = fs.color; ctx.fillRect(-8, -4, 16, 8); ctx.restore(); }
+  for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / p.maxLife); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill(); }
+  ctx.globalAlpha = 1;
+
+  if (robot.stuckMeter > 5) { ctx.fillStyle = 'rgba(15,23,42,0.85)'; ctx.fillRect(robot.x - 27, robot.y - 34, 54, 7); ctx.fillStyle = robot.stuckMeter > 80 ? '#ef4444' : '#fb923c'; ctx.fillRect(robot.x - 27, robot.y - 34, 54 * Math.min(1, robot.stuckMeter / 120), 7); }
+  for (const p of popups) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 0.55));
+    ctx.font = `800 ${p.size}px sans-serif`; ctx.textAlign = 'center';
+    ctx.fillStyle = '#000'; ctx.fillText(p.text, p.x + 1.5, p.y + 1.5);
+    ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y);
+  }
+  ctx.globalAlpha = 1;
+
+  const needDock = cleanPct >= goalPct || robot.bat < 22 || (mode !== 'zen' && robot.dust >= robot.dustMax);
+  if (needDock && Math.hypot(DOCK_X - robot.x, DOCK_Y - robot.y) > 90) {
+    const ang = Math.atan2(DOCK_Y - robot.y, DOCK_X - robot.x);
+    ctx.save(); ctx.translate(robot.x + Math.cos(ang) * 44, robot.y + Math.sin(ang) * 44); ctx.rotate(ang);
+    ctx.fillStyle = robot.bat < 22 ? '#f87171' : (robot.dust >= robot.dustMax ? '#fbbf24' : '#34d399');
+    ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -7); ctx.lineTo(-3, 0); ctx.lineTo(-6, 7); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  if (activeEvent.type === 'night_reboot' || activeEvent.type === 'night_mode' || activeEvent.type === 'blackout_glitch') {
+    const rx = viewW / 2 + (robot.x - camera.x) * camera.zoom, ry = viewH / 2 + (robot.y - camera.y) * camera.zoom;
+    const ng = ctx.createRadialGradient(rx, ry, 85, rx, ry, Math.max(viewW, viewH) * 0.55);
+    ng.addColorStop(0, 'rgba(6,10,22,0.05)'); ng.addColorStop(0.55, 'rgba(6,10,22,0.55)'); ng.addColorStop(1, 'rgba(4,7,16,0.86)');
+    ctx.fillStyle = ng; ctx.fillRect(0, 0, viewW, viewH);
+  }
+  if (mode === 'hardcore' && robot.hp === 1) {
+    const beat = 0.16 + 0.14 * Math.sin(timeElapsed * 7);
+    const vg = ctx.createRadialGradient(viewW / 2, viewH / 2, Math.min(viewW, viewH) * 0.28, viewW / 2, viewH / 2, Math.max(viewW, viewH) * 0.68);
+    vg.addColorStop(0, 'rgba(220,38,38,0)'); vg.addColorStop(1, `rgba(220,38,38,${beat})`);
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, viewW, viewH);
+  }
+  if (damageFlash > 0) {
+    ctx.fillStyle = `rgba(239, 68, 68, ${damageFlash * 0.48})`;
+    ctx.fillRect(0, 0, viewW, viewH);
+  }
+  if (robot.bubbleTimer > 0 && robot.bubble) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, robot.bubbleTimer / 0.45));
+    ctx.font = '700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const padX = 14, h = 30;
+    const tw = Math.min(viewW - 24, ctx.measureText(robot.bubble).width + padX * 2);
+    const sx = viewW / 2 + (robot.x - camera.x) * camera.zoom;
+    const sy = viewH / 2 + (robot.y - camera.y) * camera.zoom;
+    const bx = Math.max(12, Math.min(viewW - tw - 12, sx - tw / 2));
+    const by = Math.max(76, Math.min(viewH - 44, sy - 56 * camera.zoom - h / 2));
+    ctx.fillStyle = 'rgba(10, 16, 28, 0.94)';
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(bx, by, tw, h, 11); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(robot.bubble, bx + tw / 2, by + h / 2 + 0.5, tw - 16);
+    ctx.restore();
+  }
+  if (robot.amnesiaTimer > 0) { ctx.strokeStyle = 'rgba(192,132,252,0.75)'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, viewW - 8, viewH - 8); }
+  if (joy.active) { ctx.save(); ctx.strokeStyle = 'rgba(56,189,248,0.55)'; ctx.fillStyle = 'rgba(15,23,42,0.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(joy.ox, joy.oy, 56, 0, 6.28); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(56,189,248,0.88)'; ctx.beginPath(); ctx.arc(joy.ox + joy.dx, joy.oy + joy.dy, 23, 0, 6.28); ctx.fill(); ctx.restore(); }
+
+  mctx.clearRect(0, 0, miniCanvas.width, miniCanvas.height);
+  if (activeEvent.type === 'no_lds' || activeEvent.type === 'blackout_glitch') {
+    // TV static glitch on minimap when LiDAR drops!
+    mctx.fillStyle = '#0f172a'; mctx.fillRect(0, 0, miniCanvas.width, miniCanvas.height);
+    for (let s = 0; s < 140; s++) {
+      mctx.fillStyle = Math.random() < 0.5 ? '#f87171' : '#38bdf8';
+      mctx.fillRect(Math.random() * miniCanvas.width, Math.random() * miniCanvas.height, 6, 3);
+    }
+    mctx.fillStyle = '#fff'; mctx.font = 'bold 14px monospace'; mctx.textAlign = 'center';
+    mctx.fillText('NO LDS DATA!', miniCanvas.width / 2, miniCanvas.height / 2);
+  } else {
+    mctx.imageSmoothingEnabled = false;
+    mctx.drawImage(miniBase, 0, 0, miniCanvas.width, miniCanvas.height);
+    mctx.fillStyle = 'rgba(251,191,36,0.7)';
+    for (let i = 0; i < crumbs.length; i += 2) { const cr = crumbs[i]; if (cr.alive) mctx.fillRect((cr.x / TILE) * 2, (cr.y / TILE) * 2, 2, 2); }
+    for (const pt of portals) { mctx.fillStyle = pt.color; mctx.beginPath(); mctx.arc((pt.x / TILE) * 2, (pt.y / TILE) * 2, 3.2, 0, 6.28); mctx.fill(); }
+    for (const bh of blackHoles) { mctx.fillStyle = '#f0abfc'; mctx.beginPath(); mctx.arc((bh.x / TILE) * 2, (bh.y / TILE) * 2, 3.2, 0, 6.28); mctx.fill(); }
+    for (const u of ufos) if (u.stun <= 0) { mctx.fillStyle = '#a3e635'; mctx.beginPath(); mctx.arc((u.x / TILE) * 2, (u.y / TILE) * 2, 4, 0, 6.28); mctx.fill(); }
+    for (const sh of ufoShots) { mctx.fillStyle = '#ef4444'; mctx.beginPath(); mctx.arc((sh.x / TILE) * 2, (sh.y / TILE) * 2, 2.6, 0, 6.28); mctx.fill(); }
+    for (const pu of powerups) if (pu.active && pu.type === 'repair') { mctx.fillStyle = '#f87171'; mctx.beginPath(); mctx.arc((pu.x / TILE) * 2, (pu.y / TILE) * 2, 3.6, 0, 6.28); mctx.fill(); }
+    if (pizza) { mctx.fillStyle = '#fef08a'; mctx.beginPath(); mctx.arc((pizza.x / TILE) * 2, (pizza.y / TILE) * 2, 4.8, 0, 6.28); mctx.fill(); }
+    if (cloneBot) { mctx.fillStyle = '#38bdf8'; mctx.beginPath(); mctx.arc((cloneBot.x / TILE) * 2, (cloneBot.y / TILE) * 2, 3.5, 0, 6.28); mctx.fill(); }
+    mctx.fillStyle = '#34d399'; mctx.beginPath(); mctx.arc(DOCK_TX * 2 + 1, DOCK_TY * 2 + 1, 4.5, 0, 6.28); mctx.fill();
+    mctx.fillStyle = '#ef4444'; for (const dr of dragons) { mctx.beginPath(); mctx.arc((dr.x / TILE) * 2, (dr.y / TILE) * 2, 3.2, 0, 6.28); mctx.fill(); }
+    mctx.fillStyle = '#fff'; mctx.beginPath(); mctx.arc((robot.x / TILE) * 2, (robot.y / TILE) * 2, 4, 0, 6.28); mctx.fill();
+  }
+}
+
+renderGarageAndAch();
+initLevel('classic');
+running = false;
+let lastT = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
